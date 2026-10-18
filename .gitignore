@@ -41,3 +41,10 @@ test_output.txt
 fulltest.log
 testrun.log
 analyze_output.txt
+
+# Agent & Workspace tooling
+.agents/
+.antigravity/
+.atlas/
+.kilo/
+
