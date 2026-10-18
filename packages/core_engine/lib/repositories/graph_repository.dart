@@ -78,6 +78,9 @@ class SqliteGraphRepository implements GraphRepository {
   final SqliteEngine _engine;
   final bool _ownsEngine;
 
+  /// Retorna a instância do [SqliteEngine] subjacente.
+  SqliteEngine get engine => _engine;
+
   final StreamController<void> _nodeEventController =
       StreamController<void>.broadcast();
   final StreamController<void> _activeViewEventController =

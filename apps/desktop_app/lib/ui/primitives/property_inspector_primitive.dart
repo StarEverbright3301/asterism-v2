@@ -28,6 +28,23 @@ class _PropertyInspectorPrimitiveState
   SchemaDefinition? _schema;
   List<NodeEntity> _availableNodes = const [];
   StreamSubscription<List<NodeEntity>>? _nodesSubscription;
+  final Map<String, TextEditingController> _fieldControllers = {};
+
+  TextEditingController _getControllerForField(
+      String fieldName, dynamic value) {
+    final strVal = value?.toString() ?? '';
+    final existing = _fieldControllers[fieldName];
+    if (existing == null) {
+      final ctrl = TextEditingController(text: strVal);
+      _fieldControllers[fieldName] = ctrl;
+      return ctrl;
+    } else {
+      if (existing.text != strVal) {
+        existing.text = strVal;
+      }
+      return existing;
+    }
+  }
 
   @override
   void initState() {
@@ -50,6 +67,9 @@ class _PropertyInspectorPrimitiveState
   @override
   void dispose() {
     _nodesSubscription?.cancel();
+    for (final c in _fieldControllers.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -269,9 +289,10 @@ class _PropertyInspectorPrimitiveState
       case FieldType.text:
       case FieldType.timePoint:
       case FieldType.imageUri:
+        final controller = _getControllerForField(fieldName, currentValue);
         return TextFormField(
           key: fieldKey,
-          initialValue: currentValue?.toString() ?? '',
+          controller: controller,
           decoration: InputDecoration(
             labelText: fieldName,
             isDense: true,
@@ -281,9 +302,10 @@ class _PropertyInspectorPrimitiveState
         );
 
       case FieldType.number:
+        final controller = _getControllerForField(fieldName, currentValue);
         return TextFormField(
           key: fieldKey,
-          initialValue: currentValue?.toString() ?? '',
+          controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
             labelText: fieldName,
@@ -391,6 +413,7 @@ class _PropertyInspectorPrimitiveState
 
       case FieldType.svgPath:
         final pathStr = currentValue?.toString() ?? '';
+        final controller = _getControllerForField(fieldName, currentValue);
         final previewKey =
             Key('inspector_svg_preview_${widget.nodeId}_$fieldName');
 
@@ -399,7 +422,7 @@ class _PropertyInspectorPrimitiveState
           children: [
             TextFormField(
               key: fieldKey,
-              initialValue: pathStr,
+              controller: controller,
               decoration: InputDecoration(
                 labelText: '$fieldName (SVG Path d=...)',
                 isDense: true,

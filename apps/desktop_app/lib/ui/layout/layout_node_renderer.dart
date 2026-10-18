@@ -1,6 +1,7 @@
 import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
+import '../primitives/html_sandbox_primitive.dart';
 import '../primitives/property_inspector_primitive.dart';
 import '../primitives/rich_buffer_primitive.dart';
 import 'split_primitive.dart';
@@ -71,6 +72,31 @@ class LayoutNodeRenderer extends StatelessWidget {
               key: ValueKey<String>('primitive_${node.type}_${node.id}'),
               nodeId: nodeId,
               repository: repository,
+            ),
+          );
+        }
+        return _buildFallbackContainer(isDark);
+
+      case 'html_sandbox':
+        final hasProps = node.props.containsKey('html_content') ||
+            node.props.containsKey('file_path') ||
+            node.props.containsKey('html');
+        if (hasProps || repository != null || dispatcher != null) {
+          final htmlContent =
+              (node.props['html_content'] ?? node.props['html']) as String?;
+          final filePath =
+              (node.props['file_path'] ?? node.props['file']) as String?;
+
+          return Padding(
+            padding: const EdgeInsets.all(4.0),
+            child: HtmlSandboxPrimitive(
+              key: ValueKey<String>('primitive_${node.type}_${node.id}'),
+              panelId: node.id,
+              title: node.title,
+              htmlContent: htmlContent,
+              filePath: filePath,
+              repository: repository,
+              dispatcher: dispatcher,
             ),
           );
         }
