@@ -1,0 +1,24 @@
+name: desktop_app
+description: Shell Flutter Desktop Zero-State para Asterism 2.0.
+version: 0.1.0+1
+tester_version: 1
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cli_protocol:
+    path: ../../packages/cli_protocol
+  core_engine:
+    path: ../../packages/core_engine
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true

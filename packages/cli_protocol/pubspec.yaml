@@ -1,0 +1,15 @@
+name: cli_protocol
+description: DTOs, schemas de comandos JSON e validacao IPC para Asterism.
+version: 0.1.0+1
+tester_version: 1
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  meta: ^1.11.0
+
+dev_dependencies:
+  test: ^1.24.0
+  lints: ^3.0.0
