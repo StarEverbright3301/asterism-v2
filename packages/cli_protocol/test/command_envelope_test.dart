@@ -94,4 +94,87 @@ void main() {
       expect(envelope.uiWarnings, isEmpty);
     });
   });
+
+  group('CommandRequest', () {
+    test('creates CommandRequest and computes fullCommand correctly', () {
+      const request = CommandRequest(
+        id: 'req-001',
+        domain: 'node',
+        action: 'upsert',
+        payload: {'label': 'Test Node'},
+        token: 'secret-token-123',
+      );
+
+      expect(request.id, equals('req-001'));
+      expect(request.domain, equals('node'));
+      expect(request.action, equals('upsert'));
+      expect(request.fullCommand, equals('node.upsert'));
+      expect(request.payload, equals({'label': 'Test Node'}));
+      expect(request.token, equals('secret-token-123'));
+    });
+
+    test(
+        'serializes and deserializes CommandRequest with optional token and default payload',
+        () {
+      final json = <String, dynamic>{
+        'id': 'req-002',
+        'domain': 'edge',
+        'action': 'link',
+        'payload': {'from': 'n1', 'to': 'n2'},
+      };
+
+      final request = CommandRequest.fromJson(json);
+      expect(request.id, equals('req-002'));
+      expect(request.domain, equals('edge'));
+      expect(request.action, equals('link'));
+      expect(request.fullCommand, equals('edge.link'));
+      expect(request.payload, equals({'from': 'n1', 'to': 'n2'}));
+      expect(request.token, isNull);
+
+      final serialized = request.toJson();
+      expect(serialized['id'], equals('req-002'));
+      expect(serialized['domain'], equals('edge'));
+      expect(serialized['action'], equals('link'));
+      expect(serialized['payload'], equals({'from': 'n1', 'to': 'n2'}));
+      expect(serialized.containsKey('token'), isFalse);
+    });
+
+    test('deserializes string json payload gracefully', () {
+      final json = <String, dynamic>{
+        'id': 'req-003',
+        'domain': 'view',
+        'action': 'set-tree',
+        'payload': '{"root": "single"}',
+        'token': 'tok',
+      };
+
+      final request = CommandRequest.fromJson(json);
+      expect(request.payload, equals({'root': 'single'}));
+      expect(request.token, equals('tok'));
+    });
+  });
+
+  group('RuntimeInfo', () {
+    test('serializes and deserializes correctly with snake_case keys', () {
+      const info = RuntimeInfo(
+        port: 8080,
+        token: 'auth-token-xyz',
+        pid: 12345,
+        startedAt: 1700000000000,
+      );
+
+      final json = info.toJson();
+      expect(json['port'], equals(8080));
+      expect(json['token'], equals('auth-token-xyz'));
+      expect(json['pid'], equals(12345));
+      expect(json['started_at'], equals(1700000000000));
+
+      final restored = RuntimeInfo.fromJson(json);
+      expect(restored.port, equals(8080));
+      expect(restored.token, equals('auth-token-xyz'));
+      expect(restored.pid, equals(12345));
+      expect(restored.startedAt, equals(1700000000000));
+      expect(restored, equals(info));
+    });
+  });
 }
