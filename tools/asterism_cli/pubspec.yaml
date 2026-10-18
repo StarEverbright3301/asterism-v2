@@ -1,0 +1,22 @@
+name: asterism_cli
+description: Linha de comando para interação com o runtime e motor do Asterism via IPC.
+version: 0.2.0+2
+tester_version: 1
+publish_to: none
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+executables:
+  asterism-cli: asterism_cli
+
+dependencies:
+  args: ^2.5.0
+  cli_protocol:
+    path: ../../packages/cli_protocol
+  meta: ^1.15.0
+
+dev_dependencies:
+  test: ^1.25.0
+  core_engine:
+    path: ../../packages/core_engine

@@ -5,6 +5,8 @@ export 'database/schema_definition.dart';
 export 'database/sqlite_engine.dart';
 export 'events/event_sourcing_manager.dart';
 export 'events/mutation_event.dart';
+export 'ipc/ipc_command_dispatcher.dart';
+export 'ipc/ipc_server.dart';
 export 'models/edge_entity.dart';
 export 'models/node_entity.dart';
 export 'models/view_definition.dart';

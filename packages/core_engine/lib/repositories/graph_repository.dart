@@ -97,6 +97,8 @@ class SqliteGraphRepository implements GraphRepository {
 
   SqliteGraphRepository._withOwnedEngine(this._engine) : _ownsEngine = true;
 
+  static int _repoEventSeq = 0;
+
   void _logEvent({
     required String command,
     required List<String> affectedIds,
@@ -104,7 +106,7 @@ class SqliteGraphRepository implements GraphRepository {
     Map<String, dynamic>? afterState,
   }) {
     final eventId =
-        'evt_${DateTime.now().microsecondsSinceEpoch}_${affectedIds.isNotEmpty ? affectedIds.first : '0'}';
+        'evt_${DateTime.now().microsecondsSinceEpoch}_${++_repoEventSeq}_${affectedIds.isNotEmpty ? affectedIds.first : '0'}';
     _engine.db.execute(
       '''
       INSERT INTO events_log (event_id, command, affected_ids_json, before_state_json, after_state_json, timestamp)
