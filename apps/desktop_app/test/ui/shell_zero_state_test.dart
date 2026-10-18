@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:core_engine/core_engine.dart';
+import 'package:desktop_app/main.dart';
 import 'package:desktop_app/ui/chat_drawer.dart';
 import 'package:desktop_app/ui/shell_scaffold.dart';
 import 'package:desktop_app/ui/workspace_canvas.dart';
@@ -134,6 +138,41 @@ void main() {
 
         expect(find.byType(ShellScaffold), findsOneWidget);
         expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets(
+        'AsterismApp initializes and disposes cleanly with injected runtime and repository',
+        (tester) async {
+      final engine = SqliteEngine.inMemory();
+      final repository = SqliteGraphRepository(engine);
+      final eventSourcing =
+          EventSourcingManager(engine: engine, repository: repository);
+      final tempDir = Directory.systemTemp.createTempSync('app_ipc_test_');
+
+      final server = await IpcServer.bind(
+        repository: repository,
+        eventSourcing: eventSourcing,
+        preferredPort: 0,
+        runtimeDirectory: tempDir,
+      );
+
+      await tester.pumpWidget(
+        AsterismDesktopApp(
+          repository: repository,
+          ipcServer: server,
+        ),
+      );
+
+      expect(find.byType(AsterismApp), findsOneWidget);
+      expect(find.byType(ShellScaffold), findsOneWidget);
+
+      // Trigger unmount to verify clean disposal
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
       }
     });
   });

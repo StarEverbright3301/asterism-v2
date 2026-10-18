@@ -1,3 +1,4 @@
+import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
 import 'ui/shell_scaffold.dart';
@@ -7,9 +8,41 @@ void main() {
   runApp(const AsterismApp());
 }
 
-/// Aplicativo desktop raiz do Asterism 2.0.
-class AsterismApp extends StatelessWidget {
-  const AsterismApp({super.key});
+/// Apelido para conformidade arquitetural com [AsterismApp].
+typedef AsterismDesktopApp = AsterismApp;
+
+/// Aplicativo desktop raiz do Asterism 2.0 com suporte a injeção de runtime.
+class AsterismApp extends StatefulWidget {
+  final GraphRepository? repository;
+  final IpcServer? ipcServer;
+
+  const AsterismApp({
+    super.key,
+    this.repository,
+    this.ipcServer,
+  });
+
+  @override
+  State<AsterismApp> createState() => _AsterismAppState();
+}
+
+class _AsterismAppState extends State<AsterismApp> {
+  GraphRepository? _repository;
+  IpcServer? _ipcServer;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository;
+    _ipcServer = widget.ipcServer;
+  }
+
+  @override
+  void dispose() {
+    _ipcServer?.close();
+    _repository?.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
