@@ -31,7 +31,7 @@ packages:
       path: "../../packages/cli_protocol"
       relative: true
     source: path
-    version: "0.1.0+1"
+    version: "0.2.0+2"
   clock:
     dependency: transitive
     description:
@@ -54,7 +54,7 @@ packages:
       path: "../../packages/core_engine"
       relative: true
     source: path
-    version: "0.1.0+1"
+    version: "0.2.0+2"
   fake_async:
     dependency: transitive
     description:

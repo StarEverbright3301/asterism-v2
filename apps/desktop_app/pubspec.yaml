@@ -1,6 +1,6 @@
 name: desktop_app
 description: Shell Flutter Desktop Zero-State para Asterism 2.0.
-version: 0.1.0+1
+version: 0.2.0+2
 tester_version: 1
 publish_to: 'none'
 
