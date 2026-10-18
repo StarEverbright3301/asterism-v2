@@ -9,7 +9,8 @@ environment:
 dependencies:
   cli_protocol:
     path: ../cli_protocol
-  meta: ^1.11.0
+  meta: ^1.15.0
+  sqlite3: ^2.4.0
 
 dev_dependencies:
   test: ^1.24.0
