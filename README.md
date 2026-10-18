@@ -77,6 +77,9 @@ echo '{"id":"hero-1","schema_id":"character","label":"Astraea"}' | dart run tool
 
 # Injeção inteligente de Markdown bruto diretamente no content_md
 echo "# Crônicas de Kyralin\nO céu se abriu em três constelações..." | dart run tools/asterism_cli/bin/asterism_cli.dart node patch --json "{\"id\":\"hero-1\"}" --stdin
+
+# Montagem de painel HTML dinâmico na árvore de layout ativa
+dart run tools/asterism_cli/bin/asterism_cli.dart view mount-html --panel main --title "Relatório Astral" --html "<h1>Constelação de Kyralin</h1><p>Primitiva ativa.</p>"
 ```
 
 ### Formato de Saída (`CommandEnvelope`) & Códigos POSIX
@@ -96,14 +99,37 @@ Códigos de saída (*Exit Codes*):
 
 ---
 
+## 🖥️ Motor de Layout Recursivo & Primitivas Visuais (Milestone 3)
+
+O Asterism 2.0 substitui layouts rígidos e pré-fabricados por uma árvore JSON reativa projetada sob demanda pelo agente via `LayoutNode`:
+
+### 1. `split` e `tabs`
+- **`split`:** Divisor recursivo (horizontal/vertical) com divisores arrastáveis. O `ratio` ajustado pelo usuário é imediatamente persistido na View ativa no SQLite. Para telas ou janelas com largura inferior a **768px**, o divisor se converte automaticamente de forma responsiva em abas (`tabs`), mantendo a integridade visual em resoluções menores.
+- **`tabs`:** Alternância fluida entre nós com suporte a fechamento e preservação rigorosa de estado/foco interno via `IndexedStack` e `KeyedSubtree`.
+
+### 2. Primitivas Base: `rich_buffer` e `property_inspector`
+- **`rich_buffer`:** Editor de escrita longa contínuo em Markdown vinculado ao nó (`nodes.content_md`). Implementa debounce assíncrono para gravações atômicas, blindagem contra reposicionamento involuntário do cursor de digitação durante re-renders e overlay com menu de autocomplete para menções `@`.
+- **`property_inspector`:** Ficha dinâmica orientada ao `SchemaDefinition` da entidade. Suporta campos tipados (`string`, `text`, `number`, `boolean`, `enum`, etc.) com mutação via `patchNode`.
+- **`svg_path` (`SvgPathPreview`):** Parser procedural de caminhos SVG renderizados diretamente via `CustomPainter` com cores contextuais de tema Dark/Light.
+
+### 3. `html_sandbox` & Ponte JavaScript (`window.asterism`)
+- **Isolamento e Segurança:** Container isolado para injeção de HTML/CSS/JS dinâmico gerado pelo agente ou usuário.
+- **Ponte JavaScript Bidirecional:** Injeta `window.asterism` diretamente no runtime web com APIs conectadas ao despachante IPC:
+  - `window.asterism.nodes.get(id)` / `patch(id, delta)` / `query(filter)`
+  - `window.asterism.edges.link(source, target, relation)` / `list(nodeId)`
+  - `window.asterism.view.set(layoutTree)`
+- **Banner de Diagnóstico:** Erros e exceções no código JavaScript do sandbox são capturados e renderizados em um banner flutuante sem crashar a aplicação Flutter Desktop.
+
+---
+
 ## 🧪 Qualidade de Software & Testes
 
 O monorepo é integralmente coberto por testes automatizados executados de ponta a ponta:
-- **Suíte Total:** **59 testes automatizados** (100% de aprovação).
-  - `packages/cli_protocol`: 9 testes (DTOs, envelopes, validação de requisições).
+- **Suíte Total:** **79 testes automatizados** (100% de aprovação).
+  - `packages/cli_protocol`: 13 testes (DTOs, envelopes, validação e nós de layout).
   - `packages/core_engine`: 40 testes (banco SQLite, integridade referencial, streams reativas, event sourcing e despachante IPC).
-  - `apps/desktop_app`: 7 testes (widgets de shell, ciclo de vida e runner IPC).
-  - `tools/asterism_cli`: 3 testes E2E (handshake WebSocket real, fallback de portas e execução de comandos).
+  - `tools/asterism_cli`: 6 testes E2E (handshake WebSocket real, códigos POSIX e montagem de HTML via IPC).
+  - `apps/desktop_app`: 20 testes (shell zero-state, layout recursivo, split responsivo, tabs, rich_buffer, property_inspector, svg_path e sandbox com bridge JS).
 - **Análise Estática:** 0 avisos e 0 erros via `dart analyze .`.
 - **Formatação:** 100% conforme o guia oficial do Dart (`dart format`).
 
@@ -113,7 +139,7 @@ O monorepo é integralmente coberto por testes automatizados executados de ponta
 
 - [x] **M1: Micro-Kernel & Grafo SQLite (v0.1):** Shell Zero-State + Banco SQLite (5 tabelas) + Event Sourcing.
 - [x] **M2: Ponte IPC & asterism-cli (v0.2):** Servidor WebSocket local + CLI com suporte a `--stdin` e JSON Envelope.
-- [ ] **M3: Motor de Layout & html_sandbox (v0.3):** Renderizador recursivo JSON-to-Widget + Editor Markdown + WebView com bridge JS.
+- [x] **M3: Motor de Layout & html_sandbox (v0.3):** Renderizador recursivo JSON-to-Widget + Editor Markdown + WebView com bridge JS.
 - [ ] **M4: Olhos do Agente (Visão) & ACP (v0.4):** Captura anotada da GPU com `RepaintBoundary` + telemetria de overflow + integração de chat.
 - [ ] **M5: Primitivas Espaciais & Grafos (v0.5):** Mapas fractais 2D (`SpatialCanvas`), grafos relacionais e suporte a glifos SVG (caso "Kyralin").
 
@@ -121,4 +147,5 @@ O monorepo é integralmente coberto por testes automatizados executados de ponta
 
 ## 📜 Licença
 Community Edition licenciada sob [MIT License](LICENSE).
+
 

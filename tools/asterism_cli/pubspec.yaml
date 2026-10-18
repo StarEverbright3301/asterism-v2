@@ -1,6 +1,6 @@
 name: asterism_cli
 description: Linha de comando para interação com o runtime e motor do Asterism via IPC.
-version: 0.2.0+2
+version: 0.3.0+3
 tester_version: 1
 publish_to: none
 

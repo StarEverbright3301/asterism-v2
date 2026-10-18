@@ -119,10 +119,18 @@ class CliRunner {
           // Se falhar o parse de JSON, trata como texto puro
           payload['content'] = rawInput;
           payload['content_md'] = rawInput;
+          if (domain == 'view' && action == 'mount-html') {
+            payload['html'] = rawInput;
+            payload['html_content'] = rawInput;
+          }
         }
       } else {
         payload['content'] = rawInput;
         payload['content_md'] = rawInput;
+        if (domain == 'view' && action == 'mount-html') {
+          payload['html'] = rawInput;
+          payload['html_content'] = rawInput;
+        }
       }
     }
 
@@ -199,7 +207,12 @@ class CliRunner {
           negatable: false, help: 'Include connected edges')
       ..addOption('steps', help: 'Undo steps count')
       ..addOption('limit', help: 'History query limit')
-      ..addOption('token', help: 'Custom authorization token');
+      ..addOption('token', help: 'Custom authorization token')
+      ..addOption('panel', help: 'Panel ID for view mount-html')
+      ..addOption('title', help: 'Panel title for view mount-html')
+      ..addOption('html', help: 'Inline HTML content')
+      ..addOption('file', help: 'Path to local HTML file')
+      ..addOption('view-id', help: 'Target View ID');
   }
 
   void _applyConvenienceFlags(
@@ -253,6 +266,20 @@ class CliRunner {
     if (results.wasParsed('limit')) {
       payload['limit'] = int.parse(results['limit'] as String);
     }
+    if (results.wasParsed('panel')) {
+      payload['panel'] = results['panel'];
+      payload['panel_id'] = results['panel'];
+    }
+    if (results.wasParsed('title')) payload['title'] = results['title'];
+    if (results.wasParsed('html')) {
+      payload['html'] = results['html'];
+      payload['html_content'] = results['html'];
+    }
+    if (results.wasParsed('file')) {
+      payload['file'] = results['file'];
+      payload['file_path'] = results['file'];
+    }
+    if (results.wasParsed('view-id')) payload['view_id'] = results['view-id'];
   }
 
   Future<String> _readStdinContent(String? stdinInput) async {

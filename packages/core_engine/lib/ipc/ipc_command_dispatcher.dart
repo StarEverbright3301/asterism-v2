@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import '../database/schema_definition.dart';
 import '../events/event_sourcing_manager.dart';
@@ -388,12 +389,137 @@ class IpcCommandDispatcher {
           data: {'views': views.map((v) => v.toJson()).toList()},
         );
 
+      case 'mount-html':
+        return await _handleViewMountHtml(request);
+
       default:
         return CommandEnvelope.failure(
           'Unknown view action "${request.action}"',
           command: request.fullCommand,
         );
     }
+  }
+
+  Future<CommandEnvelope> _handleViewMountHtml(CommandRequest request) async {
+    final payload = request.payload;
+    final panelId = (payload['panel'] ??
+        payload['panel_id'] ??
+        'html_panel_default') as String;
+    final title = (payload['title'] ?? 'HTML Sandbox') as String;
+    String? resolvedHtml =
+        (payload['html'] ?? payload['html_content']) as String?;
+    final filePath = (payload['file'] ?? payload['file_path']) as String?;
+
+    if (resolvedHtml == null && filePath != null) {
+      final file = File(filePath);
+      if (!file.existsSync()) {
+        return CommandEnvelope.failure(
+          'HTML file not found: $filePath',
+          command: 'view.mount-html',
+        );
+      }
+      resolvedHtml = await file.readAsString();
+    }
+
+    resolvedHtml ??= '<div>Empty HTML Sandbox</div>';
+
+    final viewId = payload['view_id'] as String?;
+    ViewDefinition? currentView;
+    if (viewId != null) {
+      currentView = await repository.getView(viewId);
+    } else {
+      currentView = await repository.getActiveView();
+    }
+
+    final viewToUpdate = currentView ??
+        ViewDefinition(
+          id: viewId ?? 'default_view',
+          name: 'Default View',
+          layoutTreeJson: '{}',
+          isActive: true,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+
+    final sandboxNode = {
+      'id': panelId,
+      'type': 'html_sandbox',
+      'title': title,
+      'props': {
+        'html_content': resolvedHtml,
+        if (filePath != null) 'file_path': filePath,
+      },
+      'children': <Map<String, dynamic>>[],
+    };
+
+    Map<String, dynamic> updatedTree;
+    final rawTreeStr = viewToUpdate.layoutTreeJson.trim();
+    Map<String, dynamic>? currentTree;
+    if (rawTreeStr.isNotEmpty && rawTreeStr != '{}' && rawTreeStr != 'null') {
+      try {
+        currentTree = jsonDecode(rawTreeStr) as Map<String, dynamic>;
+      } catch (_) {}
+    }
+
+    if (currentTree == null ||
+        currentTree.isEmpty ||
+        payload['replace_root'] == true) {
+      updatedTree = sandboxNode;
+    } else {
+      final currentLayoutNode = LayoutNode.fromJson(currentTree);
+      var replaced = false;
+
+      final updatedLayoutNode = currentLayoutNode.replaceNode(panelId, (_) {
+        replaced = true;
+        return LayoutNode.fromJson(sandboxNode);
+      });
+
+      if (replaced) {
+        updatedTree = updatedLayoutNode.toJson();
+      } else {
+        if (currentLayoutNode.type == 'split' ||
+            currentLayoutNode.type == 'tabs') {
+          final newChildren = [
+            ...currentLayoutNode.children,
+            LayoutNode.fromJson(sandboxNode),
+          ];
+          updatedTree =
+              currentLayoutNode.copyWith(children: newChildren).toJson();
+        } else {
+          final rootSplit = LayoutNode(
+            id: 'split_${DateTime.now().millisecondsSinceEpoch}',
+            type: 'split',
+            direction: 'horizontal',
+            ratio: 0.5,
+            children: [
+              currentLayoutNode,
+              LayoutNode.fromJson(sandboxNode),
+            ],
+          );
+          updatedTree = rootSplit.toJson();
+        }
+      }
+    }
+
+    final updatedView = viewToUpdate.copyWith(
+      layoutTreeJson: jsonEncode(updatedTree),
+      isActive: true,
+      updatedAt: DateTime.now(),
+    );
+
+    await repository.upsertView(updatedView);
+    await repository.setActiveView(updatedView.id);
+
+    final lastHistory = await eventSourcing.getHistory(limit: 1);
+    return CommandEnvelope.success(
+      eventId: lastHistory.isNotEmpty ? lastHistory.first.eventId : null,
+      command: 'view.mount-html',
+      affectedIds: [updatedView.id, panelId],
+      data: {
+        'view': updatedView.toJson(),
+        'panel_id': panelId,
+      },
+    );
   }
 
   // ==========================================
