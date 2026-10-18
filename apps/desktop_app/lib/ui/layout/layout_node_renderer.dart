@@ -1,0 +1,108 @@
+import 'package:core_engine/core_engine.dart';
+import 'package:flutter/material.dart';
+
+import 'split_primitive.dart';
+import 'tabs_primitive.dart';
+
+/// Renderizador recursivo de nós de layout JSON-to-Widget no Asterism.
+///
+/// Direciona nós estruturais para [SplitPrimitive] ou [TabsPrimitive],
+/// e nós folha para as primitivas visuais correspondentes preservando chaves de estado.
+class LayoutNodeRenderer extends StatelessWidget {
+  final LayoutNode node;
+  final GraphRepository? repository;
+  final IpcCommandDispatcher? dispatcher;
+  final ValueChanged<LayoutNode>? onNodeUpdated;
+
+  const LayoutNodeRenderer({
+    super.key,
+    required this.node,
+    this.repository,
+    this.dispatcher,
+    this.onNodeUpdated,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    switch (node.type) {
+      case 'split':
+        return SplitPrimitive(
+          key: ValueKey<String>('layout_node_${node.id}'),
+          node: node,
+          repository: repository,
+          dispatcher: dispatcher,
+          onNodeUpdated: onNodeUpdated,
+        );
+
+      case 'tabs':
+        return TabsPrimitive(
+          key: ValueKey<String>('layout_node_${node.id}'),
+          node: node,
+          repository: repository,
+          dispatcher: dispatcher,
+          onNodeUpdated: onNodeUpdated,
+        );
+
+      default:
+        // Renderizador limpo para primitivas folha ('rich_buffer', 'property_inspector', 'html_sandbox', etc.)
+        return Container(
+          key: ValueKey<String>('primitive_${node.type}_${node.id}'),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF14171D) : Colors.white,
+            border: Border.all(
+              color: isDark ? const Color(0xFF282D37) : const Color(0xFFE2E4E9),
+              width: 1.0,
+            ),
+            borderRadius: BorderRadius.circular(6.0),
+          ),
+          padding: const EdgeInsets.all(12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    node.title ?? node.type,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: isDark
+                          ? const Color(0xFFE5E7EB)
+                          : const Color(0xFF1F2937),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    node.id,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: isDark
+                          ? const Color(0xFF6B7280)
+                          : const Color(0xFF9CA3AF),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8.0),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    'Primitive [${node.type}] - ${node.title ?? node.id}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF9CA3AF)
+                          : const Color(0xFF6B7280),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+    }
+  }
+}

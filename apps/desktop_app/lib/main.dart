@@ -15,11 +15,13 @@ typedef AsterismDesktopApp = AsterismApp;
 class AsterismApp extends StatefulWidget {
   final GraphRepository? repository;
   final IpcServer? ipcServer;
+  final IpcCommandDispatcher? dispatcher;
 
   const AsterismApp({
     super.key,
     this.repository,
     this.ipcServer,
+    this.dispatcher,
   });
 
   @override
@@ -29,12 +31,14 @@ class AsterismApp extends StatefulWidget {
 class _AsterismAppState extends State<AsterismApp> {
   GraphRepository? _repository;
   IpcServer? _ipcServer;
+  IpcCommandDispatcher? _dispatcher;
 
   @override
   void initState() {
     super.initState();
     _repository = widget.repository;
     _ipcServer = widget.ipcServer;
+    _dispatcher = widget.dispatcher;
   }
 
   @override
@@ -69,7 +73,10 @@ class _AsterismAppState extends State<AsterismApp> {
           surface: const Color(0xFF14171D),
         ),
       ),
-      home: const ShellScaffold(),
+      home: ShellScaffold(
+        repository: _repository,
+        dispatcher: _dispatcher,
+      ),
     );
   }
 }

@@ -1,19 +1,24 @@
+import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
 import 'chat_drawer.dart';
 import 'workspace_canvas.dart';
 
-/// Estrutura visual principal da aplicacao que abriga o WorkspaceCanvas e o ChatDrawer lateral.
+/// Estrutura visual principal da aplicação que abriga o [WorkspaceCanvas] e o [ChatDrawer] lateral.
 class ShellScaffold extends StatefulWidget {
   final bool initialDrawerOpen;
   final Widget? canvasChild;
   final Widget? drawerContent;
+  final GraphRepository? repository;
+  final IpcCommandDispatcher? dispatcher;
 
   const ShellScaffold({
     super.key,
     this.initialDrawerOpen = true,
     this.canvasChild,
     this.drawerContent,
+    this.repository,
+    this.dispatcher,
   });
 
   @override
@@ -43,6 +48,8 @@ class _ShellScaffoldState extends State<ShellScaffold> {
           Expanded(
             child: WorkspaceCanvas(
               child: widget.canvasChild,
+              repository: widget.repository,
+              dispatcher: widget.dispatcher,
             ),
           ),
           ChatDrawer(
