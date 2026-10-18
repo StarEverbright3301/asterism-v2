@@ -6,6 +6,39 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.3.0+3] - 2026-10-18
+
+### 🎯 Milestone 3: Motor de Layout & html_sandbox (v0.3)
+
+Terceiro release do Asterism 2.0, trazendo o motor de layout dinâmico JSON-to-Widget, primitivas fundamentais de edição (`rich_buffer`), formulários de dados (`property_inspector`) com renderização vetorial SVG procedimental, e a WebView isolada (`html_sandbox`) com injeção da ponte JavaScript bidirecional `window.asterism`.
+
+#### Adicionado
+- **Motor de Layout Recursivo JSON-to-Widget (#6):**
+  - Modelo tipado `LayoutNode` no pacote `cli_protocol` para representação composicional e hierárquica de nós de interface (`split`, `tabs`, `primitive`, `empty`).
+  - Componente `LayoutNodeRenderer` no `apps/desktop_app` interpretando árvores JSON dinâmicas projetadas pelo agente de IA e convertendo-as recursivamente em widgets nativos do Flutter.
+  - Primitiva `SplitPrimitive` com divisão horizontal e vertical, divisores ajustáveis por arrasto com persistência imediata de `ratio` na view ativa do SQLite, e colapso responsivo automático em abas para telas ou janelas com largura menor que 768px.
+  - Primitiva `TabsPrimitive` suportando múltiplas abas dinâmicas com alternância fluida, botões de fechamento e preservação rigorosa do estado e foco interno via `IndexedStack` e `KeyedSubtree`.
+- **Primitivas Base: RichBuffer & PropertyInspector (#7):**
+  - Primitiva `RichBufferPrimitive` oferecendo editor Markdown contínuo vinculado a nós do SQLite, com escrita persistente assíncrona protegida por debounce em `content_md`, preservação do cursor de edição contra sobrescritas concorrentes e overlay flutuante de sugestões para menções tipadas com `@`.
+  - Primitiva `PropertyInspectorPrimitive` para geração automática de formulários dinâmicos baseados no `SchemaDefinition` das entidades, permitindo edição atômica de campos com persistência via `patchNode`.
+  - Componente vetorial `SvgPathPreview` com parser determinístico de SVG Path (`M`, `L`, `H`, `V`, `C`, `S`, `Q`, `T`, `A`, `Z`) renderizado via `CustomPainter` com cores contextuais de tema (Dark/Light).
+- **Primitiva `html_sandbox` & Ponte JavaScript `window.asterism` (#8):**
+  - Primitiva `HtmlSandboxPrimitive` para isolamento de código HTML/CSS/JS gerado sob demanda, desacoplando scripts não confiáveis do runtime do Flutter Desktop.
+  - Ponte bidirecional `AsterismJsBridge` injetando `window.asterism` no contexto de execução web com as APIs `nodes.get()`, `nodes.patch()`, `nodes.query()`, `edges.link()`, `edges.list()` e `view.set()`, diretamente acopladas ao `IpcCommandDispatcher`.
+  - Contenção e proteção contra falhas em scripts JS com banner de erro desacoplado sem interromper a execução do desktop app.
+  - Expansão do `asterism-cli` com o comando `asterism-cli view mount-html` aceitando `--panel`, `--title`, `--html`, `--file` e injeção direta de markup via `--stdin`.
+
+#### Testes e Qualidade
+- Suíte completa de testes expandida para **79 testes automatizados** com 100% de aprovação nos 4 pacotes do monorepo:
+  - `packages/cli_protocol`: 13/13 testes unitários.
+  - `packages/core_engine`: 40/40 testes de banco, streams, event sourcing, dispatcher e servidor IPC.
+  - `tools/asterism_cli`: 6/6 testes E2E com WebSocket e montagem de HTML na view.
+  - `apps/desktop_app`: 20/20 testes cobrindo shell zero-state, renderizador recursivo, split, tabs, rich_buffer, property_inspector, svg_path e html_sandbox com bridge JS.
+- Análise estática limpa com 0 avisos e 0 erros no `dart analyze .`.
+- Formatação de código 100% aderente às diretrizes oficiais com `dart format`.
+
+---
+
 ## [0.2.0+2] - 2026-10-18
 
 ### 🎯 Milestone 2: Ponte IPC & asterism-cli (v0.2)
