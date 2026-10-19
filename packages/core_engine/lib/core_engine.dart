@@ -11,3 +11,4 @@ export 'models/edge_entity.dart';
 export 'models/node_entity.dart';
 export 'models/view_definition.dart';
 export 'repositories/graph_repository.dart';
+export 'vision/visual_inspector_service.dart';

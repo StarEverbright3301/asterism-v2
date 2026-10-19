@@ -47,9 +47,9 @@ class _ShellScaffoldState extends State<ShellScaffold> {
         children: [
           Expanded(
             child: WorkspaceCanvas(
-              child: widget.canvasChild,
               repository: widget.repository,
               dispatcher: widget.dispatcher,
+              child: widget.canvasChild,
             ),
           ),
           ChatDrawer(

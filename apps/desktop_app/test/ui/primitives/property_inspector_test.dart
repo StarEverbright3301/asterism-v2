@@ -35,30 +35,30 @@ void main() {
       final schema = SchemaDefinition(
         id: 'product_schema',
         label: 'Produto Crochê',
-        fields: {
-          'sku': const FieldDefinition(
+        fields: const {
+          'sku': FieldDefinition(
             name: 'sku',
             type: FieldType.string,
             required: true,
           ),
-          'price': const FieldDefinition(
+          'price': FieldDefinition(
             name: 'price',
             type: FieldType.number,
           ),
-          'in_stock': const FieldDefinition(
+          'in_stock': FieldDefinition(
             name: 'in_stock',
             type: FieldType.boolean,
           ),
-          'category': const FieldDefinition(
+          'category': FieldDefinition(
             name: 'category',
             type: FieldType.enumType,
             enumOptions: ['fio', 'agulha', 'acessorio'],
           ),
-          'supplier_ref': const FieldDefinition(
+          'supplier_ref': FieldDefinition(
             name: 'supplier_ref',
             type: FieldType.nodeRef,
           ),
-          'glyph_path': const FieldDefinition(
+          'glyph_path': FieldDefinition(
             name: 'glyph_path',
             type: FieldType.svgPath,
           ),
@@ -162,16 +162,16 @@ void main() {
       final schema = SchemaDefinition(
         id: 'simple_schema',
         label: 'Simples',
-        fields: {
-          'sku': const FieldDefinition(
+        fields: const {
+          'sku': FieldDefinition(
             name: 'sku',
             type: FieldType.string,
           ),
-          'price': const FieldDefinition(
+          'price': FieldDefinition(
             name: 'price',
             type: FieldType.number,
           ),
-          'is_active': const FieldDefinition(
+          'is_active': FieldDefinition(
             name: 'is_active',
             type: FieldType.boolean,
           ),

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:cli_protocol/cli_protocol.dart';
 import '../events/event_sourcing_manager.dart';
 import '../repositories/graph_repository.dart';
+import '../vision/visual_inspector_service.dart';
 import 'ipc_command_dispatcher.dart';
 
 /// Servidor IPC WebSocket local embutido para comunicação cliente/agente no Asterism.
@@ -38,6 +39,7 @@ class IpcServer {
     int preferredPort = 49152,
     String? token,
     Directory? runtimeDirectory,
+    VisualInspectorService? visualInspector,
   }) async {
     final effectiveToken = token ?? _generateSecureToken();
 
@@ -69,6 +71,7 @@ class IpcServer {
       repository: repository,
       eventSourcing: eventSourcing,
       expectedToken: effectiveToken,
+      visualInspector: visualInspector,
     );
 
     return IpcServer._(

@@ -29,7 +29,7 @@ class CliRunner {
     if (args.isEmpty) {
       final envelope = CommandEnvelope.failure(
         'Usage: asterism-cli <domain> <action> [flags]\n'
-        'Domains: schema, node, edge, view, state',
+        'Domains: schema, node, edge, view, state, inspect',
         command: 'cli.help',
       );
       stdoutSink.writeln(jsonEncode(envelope.toJson()));
@@ -212,7 +212,12 @@ class CliRunner {
       ..addOption('title', help: 'Panel title for view mount-html')
       ..addOption('html', help: 'Inline HTML content')
       ..addOption('file', help: 'Path to local HTML file')
-      ..addOption('view-id', help: 'Target View ID');
+      ..addOption('view-id', help: 'Target View ID')
+      ..addFlag('annotate',
+          negatable: false, help: 'Annotate visual inspection screenshot')
+      ..addOption('out', help: 'Output path for screenshot image')
+      ..addOption('width', help: 'Target viewport width')
+      ..addOption('height', help: 'Target viewport height');
   }
 
   void _applyConvenienceFlags(
@@ -280,6 +285,19 @@ class CliRunner {
       payload['file_path'] = results['file'];
     }
     if (results.wasParsed('view-id')) payload['view_id'] = results['view-id'];
+    if (results.wasParsed('annotate') && (results['annotate'] as bool)) {
+      payload['annotate'] = true;
+    }
+    if (results.wasParsed('out')) {
+      payload['out'] = results['out'];
+      payload['output_path'] = results['out'];
+    }
+    if (results.wasParsed('width')) {
+      payload['width'] = double.tryParse(results['width'] as String);
+    }
+    if (results.wasParsed('height')) {
+      payload['height'] = double.tryParse(results['height'] as String);
+    }
   }
 
   Future<String> _readStdinContent(String? stdinInput) async {
