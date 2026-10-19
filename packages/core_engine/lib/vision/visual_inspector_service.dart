@@ -335,8 +335,8 @@ class VisualInspectorService {
         '${Directory.systemTemp.path}${Platform.pathSeparator}asterism_screenshot_${DateTime.now().millisecondsSinceEpoch}.png';
 
     final file = File(resolvedPath);
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes(pngBytes, flush: true);
+    file.parent.createSync(recursive: true);
+    file.writeAsBytesSync(pngBytes, flush: true);
 
     return TelemetryReport(
       viewportWidth: report.viewportWidth,

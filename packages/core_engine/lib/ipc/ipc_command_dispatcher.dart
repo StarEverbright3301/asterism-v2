@@ -347,8 +347,10 @@ class IpcCommandDispatcher {
       case 'set-tree':
         final id = (payload['id'] ?? payload['view_id'] ?? 'root') as String;
         final name = (payload['name'] ?? 'Root View') as String;
-        final layoutRaw =
-            payload['layout_tree'] ?? payload['layout_tree_json'] ?? '{}';
+        final layoutRaw = payload['layout'] ??
+            payload['layout_tree'] ??
+            payload['layout_tree_json'] ??
+            '{}';
         final layoutTreeJson =
             layoutRaw is String ? layoutRaw : jsonEncode(layoutRaw);
         final activate = payload['activate'] as bool? ?? true;
