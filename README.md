@@ -58,12 +58,13 @@ A CLI local (`tools/asterism_cli`) é o canal direto de orquestração utilizado
 Ao ser invocado, o `asterism-cli` localiza o arquivo `~/.asterism/runtime.json` (com suporte a variáveis de ambiente `ASTERISM_RUNTIME_DIR`, `%USERPROFILE%` e `$HOME`), obtém a porta local do WebSocket e o token criptográfico de autenticação gerado na inicialização do `desktop_app`, estabelecendo a conexão IPC com o header `Authorization: Bearer <token>`.
 
 ### Domínios Suportados
-O cliente roteia operações em 5 domínios fundamentais:
+O cliente roteia operações em 6 domínios fundamentais:
 - **`schema`**: `create`, `list`, `get`, `delete`.
 - **`node`**: `create`, `get`, `patch`, `delete`, `search`.
 - **`edge`**: `create`, `list`, `delete`.
-- **`view`**: `set`, `get_active`, `list`.
+- **`view`**: `set`, `get_active`, `list`, `mount-html`.
 - **`state`**: `undo`, `create_snapshot`, `list_snapshots`, `restore_snapshot`.
+- **`inspect`**: `screenshot` (`--annotate`, `--output`), `telemetry`.
 
 ### Modos de Entrada (`--json` e `--stdin`)
 Os parâmetros podem ser enviados inline via flag `--json` ou canalizados através do fluxo de entrada padrão com `--stdin`:
@@ -80,6 +81,9 @@ echo "# Crônicas de Kyralin\nO céu se abriu em três constelações..." | dart
 
 # Montagem de painel HTML dinâmico na árvore de layout ativa
 dart run tools/asterism_cli/bin/asterism_cli.dart view mount-html --panel main --title "Relatório Astral" --html "<h1>Constelação de Kyralin</h1><p>Primitiva ativa.</p>"
+
+# Captura visual anotada com caixas delimitadoras e diagnóstico de overflow/painéis espremidos
+dart run tools/asterism_cli/bin/asterism_cli.dart inspect screenshot --annotate --output ./workspace_annotated.png
 ```
 
 ### Formato de Saída (`CommandEnvelope`) & Códigos POSIX
@@ -122,14 +126,27 @@ O Asterism 2.0 substitui layouts rígidos e pré-fabricados por uma árvore JSON
 
 ---
 
+## 👁️ Olhos do Agente (Visão Computacional) & Chat ACP Ontológico (Milestone 4)
+
+### 1. Inspetor Visual Anotado (`inspect screenshot --annotate`)
+- **Telemetria Espacial (`TelemetryReport`):** Cada painel renderizado no `WorkspaceCanvas` é envolvido por um `InspectablePanelBoundary` (com `RepaintBoundary`), coletando coordenadas `(x, y)`, dimensões `(width, height)`, primitiva ativa e estado de `has_text_overflow`.
+- **Renderização PNG Anotada (`VisualInspectorService`):** Gera uma imagem PNG válida (encoder RFC 2083 nativo em Dart) com caixas delimitadoras coloridas e badges `[#view_id | LxA]` desenhados via fonte bitmap 5x7, destacando anomalias em vermelho.
+- **Diagnóstico Automático (`ui_warnings`):** Detecta painéis espremidos (`width < 180px`) e estouros de texto (`text_overflow`), instruindo o agente a converter `split` em `tabs` ou ajustar o `ratio`.
+
+### 2. Protocolo ACP & System Prompt Ontológico (`SYSTEM_PROMPT.md`)
+- **Decomposição nos 4 Átomos:** O `AcpAgentController` e o `OntologicalPromptParser` guiados pelo [`SYSTEM_PROMPT.md`](SYSTEM_PROMPT.md) decompõem pedidos em linguagem natural enviados no `ChatDrawer` diretamente em mutações atômicas de `schemas`, `nodes`, `edges` e `views`.
+- **Loop Obrigatório de Visão:** Após qualquer criação ou alteração de layout (`view.set` / `view.mount-html`), o agente executa automaticamente `inspect.screenshot --annotate`, analisa `ui_warnings` e aplica auto-correção de layout antes de apresentar a resposta final ao usuário no `ChatDrawer`.
+
+---
+
 ## 🧪 Qualidade de Software & Testes
 
 O monorepo é integralmente coberto por testes automatizados executados de ponta a ponta:
-- **Suíte Total:** **79 testes automatizados** (100% de aprovação).
-  - `packages/cli_protocol`: 13 testes (DTOs, envelopes, validação e nós de layout).
-  - `packages/core_engine`: 40 testes (banco SQLite, integridade referencial, streams reativas, event sourcing e despachante IPC).
-  - `tools/asterism_cli`: 6 testes E2E (handshake WebSocket real, códigos POSIX e montagem de HTML via IPC).
-  - `apps/desktop_app`: 20 testes (shell zero-state, layout recursivo, split responsivo, tabs, rich_buffer, property_inspector, svg_path e sandbox com bridge JS).
+- **Suíte Total:** **95 testes automatizados** (100% de aprovação).
+  - `packages/cli_protocol`: 16 testes (DTOs, envelopes, validação, nós de layout e telemetria visual).
+  - `packages/core_engine`: 45 testes (banco SQLite, integridade referencial, streams reativas, event sourcing, despachante IPC, encoder PNG anotado e controlador ACP ontológico com Loop Obrigatório de Visão).
+  - `tools/asterism_cli`: 8 testes E2E (handshake WebSocket real, códigos POSIX, montagem de HTML e captura `inspect screenshot --annotate` via IPC).
+  - `apps/desktop_app`: 26 testes (shell zero-state, layout recursivo, split responsivo, tabs, rich_buffer, property_inspector, svg_path, sandbox JS, overlay de inspeção e chat ACP E2E).
 - **Análise Estática:** 0 avisos e 0 erros via `dart analyze .`.
 - **Formatação:** 100% conforme o guia oficial do Dart (`dart format`).
 
@@ -140,7 +157,7 @@ O monorepo é integralmente coberto por testes automatizados executados de ponta
 - [x] **M1: Micro-Kernel & Grafo SQLite (v0.1):** Shell Zero-State + Banco SQLite (5 tabelas) + Event Sourcing.
 - [x] **M2: Ponte IPC & asterism-cli (v0.2):** Servidor WebSocket local + CLI com suporte a `--stdin` e JSON Envelope.
 - [x] **M3: Motor de Layout & html_sandbox (v0.3):** Renderizador recursivo JSON-to-Widget + Editor Markdown + WebView com bridge JS.
-- [ ] **M4: Olhos do Agente (Visão) & ACP (v0.4):** Captura anotada da GPU com `RepaintBoundary` + telemetria de overflow + integração de chat.
+- [x] **M4: Olhos do Agente (Visão) & ACP (v0.4):** Captura anotada da GPU com `RepaintBoundary` + telemetria de overflow + integração de chat ACP ontológico.
 - [ ] **M5: Primitivas Espaciais & Grafos (v0.5):** Mapas fractais 2D (`SpatialCanvas`), grafos relacionais e suporte a glifos SVG (caso "Kyralin").
 
 ---

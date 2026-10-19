@@ -6,6 +6,34 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.4.0+4] - 2026-10-19 — Milestone 4: Olhos do Agente (Visão) & ACP (v0.4)
+
+Quarto release do Asterism 2.0, dotando o agente de visão computacional sobre o canvas (`asterism-cli inspect screenshot --annotate`) com diagnóstico automático de anomalias espaciais (`ui_warnings`) e conectando a gaveta de chat lateral ao protocolo ACP (Agent Communication Protocol) guiado por um System Prompt Ontológico e pelo Loop Obrigatório de Visão.
+
+#### Adicionado
+- **Ferramenta de Captura Visual & Telemetria de Layout (`inspect screenshot --annotate` — #9):**
+  - Modelos tipados `PanelTelemetry` e `TelemetryReport` em `packages/cli_protocol` para serialização da geometria dos painéis ativos (`view_id`, `primitive`, `x`, `y`, `width`, `height`, `has_text_overflow`) e alertas diagnósticos de interface (`ui_warnings`).
+  - Serviço `VisualInspectorService` em `packages/core_engine` com encoder PNG RFC 2083 nativo em Dart puro (assinatura 8-byte, chunks `IHDR`, `IDAT` com compressão zlib, `IEND` e cálculo CRC32 determinístico), desenhando retângulos delimitadores e rótulos rasterizados (`[#view_id | LxA]`) com fonte bitmap 5x7 embutida, destacando painéis com anomalia em vermelho de alerta.
+  - Detecção automática de anomalias visuais em `ui_warnings`: painéis espremidos com largura inferior a `180px` (`panel_squeezed`) e estouro de texto (`text_overflow`), sugerindo reconfiguração para abas (`tabs`) ou ajuste de `ratio`.
+  - Domínio IPC `inspect` no `IpcCommandDispatcher` e no `asterism-cli` (`asterism-cli inspect screenshot --annotate --output <path>` e `asterism-cli inspect telemetry`).
+  - Componentes `InspectablePanelBoundary` (com `RepaintBoundary` e medição real via `RenderBox`) e `VisualAnnotationOverlay` em `apps/desktop_app` integrados ao `LayoutNodeRenderer` e `WorkspaceCanvas`.
+- **Integração do Chat com Protocolo ACP & System Prompt Ontológico (#10):**
+  - Documento canônico `SYSTEM_PROMPT.md` na raiz do repositório e classe `AsterismSystemPrompt` em `packages/core_engine` formalizando a filosofia *Zero-State*, a decomposição ontológica nos 4 átomos (`schemas`, `nodes`, `edges`, `views`), as 8 primitivas visuais e o protocolo estrito do Loop Obrigatório de Visão.
+  - Decompositor `OntologicalPromptParser` capaz de traduzir instruções em linguagem natural (ex.: *"Crie um app de RPG com fichas e notas"*, *"Crie um rastreador de bugs"*) em planos atômicos completos (`SchemaDefinition`, `NodeEntity`, `EdgeEntity` e árvore `LayoutNode` reativa).
+  - Controlador `AcpAgentController` e transporte `OntologicalAcpTransport` em `packages/core_engine` executando mutações via `IpcCommandDispatcher`, acionando obrigatoriamente `inspect.screenshot --annotate` ao término de cada modificação de view e auto-corrigindo layouts espremidos (`< 180px` ➔ `tabs` ou reajuste de `ratio`) antes de responder ao usuário.
+  - Conexão completa do `ChatDrawer` e `ShellScaffold` em `apps/desktop_app` ao `AcpAgentController`, exibindo histórico de mensagens do usuário e do agente, indicador de processamento e badges de ações IPC + telemetria visual verificada.
+
+#### Testes e Qualidade
+- Suíte completa de testes expandida para **95 testes automatizados** com 100% de aprovação nos 4 pacotes do monorepo:
+  - `packages/cli_protocol`: 16/16 testes unitários.
+  - `packages/core_engine`: 45/45 testes cobrindo banco SQLite, streams, event sourcing, servidor IPC, inspetor visual PNG, telemetria e controlador ACP ontológico com auto-reparo de layout.
+  - `tools/asterism_cli`: 8/8 testes E2E com WebSocket, montagem de HTML e captura visual anotada `inspect screenshot --annotate`.
+  - `apps/desktop_app`: 26/26 testes cobrindo shell zero-state, layout recursivo, primitivas, overlay de inspeção visual e fluxo completo de chat ACP construindo aplicações em tempo real.
+- Análise estática limpa com 0 avisos e 0 erros no `dart analyze .`.
+- Formatação de código 100% aderente às diretrizes oficiais com `dart format`.
+
+---
+
 ## [0.3.0+3] - 2026-10-18
 
 ### 🎯 Milestone 3: Motor de Layout & html_sandbox (v0.3)
