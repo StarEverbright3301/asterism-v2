@@ -11,6 +11,7 @@ class ShellScaffold extends StatefulWidget {
   final Widget? drawerContent;
   final GraphRepository? repository;
   final IpcCommandDispatcher? dispatcher;
+  final AcpAgentController? acpController;
 
   const ShellScaffold({
     super.key,
@@ -19,6 +20,7 @@ class ShellScaffold extends StatefulWidget {
     this.drawerContent,
     this.repository,
     this.dispatcher,
+    this.acpController,
   });
 
   @override
@@ -47,15 +49,16 @@ class _ShellScaffoldState extends State<ShellScaffold> {
         children: [
           Expanded(
             child: WorkspaceCanvas(
-              child: widget.canvasChild,
               repository: widget.repository,
               dispatcher: widget.dispatcher,
+              child: widget.canvasChild,
             ),
           ),
           ChatDrawer(
             isOpen: _isDrawerOpen,
             onToggle: _toggleDrawer,
             content: widget.drawerContent,
+            acpController: widget.acpController,
           ),
         ],
       ),

@@ -1,6 +1,6 @@
 name: core_engine
 description: Motor de Software Maleavel (Malleable Software Engine) e SQLite agnostico para Asterism.
-version: 0.3.0+3
+version: 0.4.0+4
 tester_version: 1
 publish_to: 'none'
 

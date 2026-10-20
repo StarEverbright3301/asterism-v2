@@ -16,12 +16,14 @@ class AsterismApp extends StatefulWidget {
   final GraphRepository? repository;
   final IpcServer? ipcServer;
   final IpcCommandDispatcher? dispatcher;
+  final AcpAgentController? acpController;
 
   const AsterismApp({
     super.key,
     this.repository,
     this.ipcServer,
     this.dispatcher,
+    this.acpController,
   });
 
   @override
@@ -32,6 +34,7 @@ class _AsterismAppState extends State<AsterismApp> {
   GraphRepository? _repository;
   IpcServer? _ipcServer;
   IpcCommandDispatcher? _dispatcher;
+  AcpAgentController? _acpController;
 
   @override
   void initState() {
@@ -39,10 +42,12 @@ class _AsterismAppState extends State<AsterismApp> {
     _repository = widget.repository;
     _ipcServer = widget.ipcServer;
     _dispatcher = widget.dispatcher;
+    _acpController = widget.acpController;
   }
 
   @override
   void dispose() {
+    _acpController?.dispose();
     _ipcServer?.close();
     _repository?.close();
     super.dispose();
@@ -76,6 +81,7 @@ class _AsterismAppState extends State<AsterismApp> {
       home: ShellScaffold(
         repository: _repository,
         dispatcher: _dispatcher,
+        acpController: _acpController,
       ),
     );
   }

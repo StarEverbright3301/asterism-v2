@@ -7,6 +7,7 @@ import '../models/edge_entity.dart';
 import '../models/node_entity.dart';
 import '../models/view_definition.dart';
 import '../repositories/graph_repository.dart';
+import '../vision/visual_inspector_service.dart';
 import 'package:cli_protocol/cli_protocol.dart';
 
 /// Despachante central de comandos IPC do Asterism Core Engine.
@@ -19,12 +20,14 @@ class IpcCommandDispatcher {
   final GraphRepository repository;
   final EventSourcingManager eventSourcing;
   final String? expectedToken;
+  final VisualInspectorService visualInspector;
 
   IpcCommandDispatcher({
     required this.repository,
     required this.eventSourcing,
     this.expectedToken,
-  });
+    VisualInspectorService? visualInspector,
+  }) : visualInspector = visualInspector ?? VisualInspectorService();
 
   /// Despacha uma [CommandRequest] para o handler correspondente.
   Future<CommandEnvelope> dispatch(CommandRequest request) async {
@@ -48,6 +51,8 @@ class IpcCommandDispatcher {
           return await _handleViewDomain(request);
         case 'state':
           return await _handleStateDomain(request);
+        case 'inspect':
+          return await _handleInspectDomain(request);
         default:
           return CommandEnvelope.failure(
             'Unknown command "${request.fullCommand}"',
@@ -342,8 +347,10 @@ class IpcCommandDispatcher {
       case 'set-tree':
         final id = (payload['id'] ?? payload['view_id'] ?? 'root') as String;
         final name = (payload['name'] ?? 'Root View') as String;
-        final layoutRaw =
-            payload['layout_tree'] ?? payload['layout_tree_json'] ?? '{}';
+        final layoutRaw = payload['layout'] ??
+            payload['layout_tree'] ??
+            payload['layout_tree_json'] ??
+            '{}';
         final layoutTreeJson =
             layoutRaw is String ? layoutRaw : jsonEncode(layoutRaw);
         final activate = payload['activate'] as bool? ?? true;
@@ -586,6 +593,91 @@ class IpcCommandDispatcher {
       default:
         return CommandEnvelope.failure(
           'Unknown state action "${request.action}"',
+          command: request.fullCommand,
+        );
+    }
+  }
+
+  // ==========================================
+  // INSPECT DOMAIN HANDLERS
+  // ==========================================
+
+  Future<CommandEnvelope> _handleInspectDomain(CommandRequest request) async {
+    final payload = request.payload;
+
+    switch (request.action) {
+      case 'screenshot':
+        final annotate = (payload['annotate'] ?? false) as bool;
+        final outputPath =
+            (payload['out'] ?? payload['output_path']) as String?;
+        final width = (payload['width'] as num?)?.toDouble();
+        final height = (payload['height'] as num?)?.toDouble();
+
+        LayoutNode? layoutTree;
+        final activeView = await repository.getActiveView();
+        if (activeView != null &&
+            activeView.layoutTreeJson.trim().isNotEmpty &&
+            activeView.layoutTreeJson != '{}') {
+          try {
+            final decoded = jsonDecode(activeView.layoutTreeJson);
+            if (decoded is Map<String, dynamic>) {
+              layoutTree = LayoutNode.fromJson(decoded);
+            }
+          } catch (_) {
+            // Em caso de falha de parse na view ativa, calcula a partir dos painéis registrados
+          }
+        }
+
+        final report = await visualInspector.captureScreenshot(
+          annotate: annotate,
+          outputPath: outputPath,
+          layoutTree: layoutTree,
+          width: width,
+          height: height,
+        );
+
+        return CommandEnvelope.success(
+          command: 'inspect.screenshot',
+          affectedIds: report.panels.map((p) => p.viewId).toList(),
+          uiWarnings: report.uiWarnings,
+          data: report.toJson(),
+        );
+
+      case 'telemetry':
+        final width = (payload['width'] as num?)?.toDouble();
+        final height = (payload['height'] as num?)?.toDouble();
+
+        LayoutNode? layoutTree;
+        final activeView = await repository.getActiveView();
+        if (activeView != null &&
+            activeView.layoutTreeJson.trim().isNotEmpty &&
+            activeView.layoutTreeJson != '{}') {
+          try {
+            final decoded = jsonDecode(activeView.layoutTreeJson);
+            if (decoded is Map<String, dynamic>) {
+              layoutTree = LayoutNode.fromJson(decoded);
+            }
+          } catch (_) {
+            // Ignora falha de parse
+          }
+        }
+
+        final report = visualInspector.analyze(
+          layoutTree: layoutTree,
+          width: width,
+          height: height,
+        );
+
+        return CommandEnvelope.success(
+          command: 'inspect.telemetry',
+          affectedIds: report.panels.map((p) => p.viewId).toList(),
+          uiWarnings: report.uiWarnings,
+          data: report.toJson(),
+        );
+
+      default:
+        return CommandEnvelope.failure(
+          'Unknown inspect action "${request.action}"',
           command: request.fullCommand,
         );
     }

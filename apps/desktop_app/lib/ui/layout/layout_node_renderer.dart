@@ -6,16 +6,20 @@ import '../primitives/property_inspector_primitive.dart';
 import '../primitives/rich_buffer_primitive.dart';
 import 'split_primitive.dart';
 import 'tabs_primitive.dart';
+import 'visual_annotation_overlay.dart';
 
 /// Renderizador recursivo de nós de layout JSON-to-Widget no Asterism.
 ///
 /// Direciona nós estruturais para [SplitPrimitive] ou [TabsPrimitive],
-/// e nós folha para as primitivas visuais correspondentes preservando chaves de estado.
+/// e nós folha para as primitivas visuais correspondentes preservando chaves de estado
+/// e integrando telemetria e anotações visuais via [InspectablePanelBoundary].
 class LayoutNodeRenderer extends StatelessWidget {
   final LayoutNode node;
   final GraphRepository? repository;
   final IpcCommandDispatcher? dispatcher;
   final ValueChanged<LayoutNode>? onNodeUpdated;
+  final bool? showAnnotations;
+  final VisualInspectorService? visualInspector;
 
   const LayoutNodeRenderer({
     super.key,
@@ -23,12 +27,20 @@ class LayoutNodeRenderer extends StatelessWidget {
     this.repository,
     this.dispatcher,
     this.onNodeUpdated,
+    this.showAnnotations,
+    this.visualInspector,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    final scope = VisualAnnotationScope.maybeOf(context);
+    final effectiveShowAnnotations =
+        showAnnotations ?? scope?.showAnnotations ?? false;
+    final effectiveInspector =
+        visualInspector ?? scope?.inspector ?? dispatcher?.visualInspector;
 
     switch (node.type) {
       case 'split':
@@ -49,6 +61,19 @@ class LayoutNodeRenderer extends StatelessWidget {
           onNodeUpdated: onNodeUpdated,
         );
 
+      default:
+        final leaf = _buildLeafPrimitive(context, isDark);
+        return InspectablePanelBoundary(
+          node: node,
+          inspector: effectiveInspector,
+          showAnnotations: effectiveShowAnnotations,
+          child: leaf,
+        );
+    }
+  }
+
+  Widget _buildLeafPrimitive(BuildContext context, bool isDark) {
+    switch (node.type) {
       case 'rich_buffer':
         final nodeId = node.props['node_id'] as String?;
         if (nodeId != null && repository != null) {
@@ -124,24 +149,30 @@ class LayoutNodeRenderer extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                node.title ?? node.type,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: isDark
-                      ? const Color(0xFFE5E7EB)
-                      : const Color(0xFF1F2937),
+              Expanded(
+                child: Text(
+                  node.title ?? node.type,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: isDark
+                        ? const Color(0xFFE5E7EB)
+                        : const Color(0xFF1F2937),
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                node.id,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: isDark
-                      ? const Color(0xFF6B7280)
-                      : const Color(0xFF9CA3AF),
+              const SizedBox(width: 4.0),
+              Flexible(
+                child: Text(
+                  node.id,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isDark
+                        ? const Color(0xFF6B7280)
+                        : const Color(0xFF9CA3AF),
+                  ),
                 ),
               ),
             ],

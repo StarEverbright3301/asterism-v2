@@ -233,13 +233,13 @@ void main() {
               type: 'split',
               direction: 'horizontal',
               ratio: treeRatio,
-              children: [
-                const LayoutNode(
+              children: const [
+                LayoutNode(
                   id: 'left_node',
                   type: 'rich_buffer',
                   title: 'Buffer',
                 ),
-                const LayoutNode(
+                LayoutNode(
                   id: 'right_tabs',
                   type: 'tabs',
                   activeTabIndex: 0,

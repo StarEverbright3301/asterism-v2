@@ -89,8 +89,8 @@ void main() {
       final schema = SchemaDefinition(
         id: 'item_schema',
         label: 'Item',
-        fields: {
-          'price': const FieldDefinition(
+        fields: const {
+          'price': FieldDefinition(
             name: 'price',
             type: FieldType.number,
           ),
