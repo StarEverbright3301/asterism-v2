@@ -1,21 +1,37 @@
-MIT License
+Business Source License 1.1
 
-Copyright (c) 2026 Star Studios / Pedro
+Parameters
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Licensor: Star Studios / Pedro Henrique Chagas Pereira
+Licensed Work: Asterism (including apps/desktop_app, packages/core_engine, packages/cli_protocol, tools/asterism_cli, and all associated source code, binaries, and documentation)
+Additional Use Grant:
+    You are permitted to use, copy, modify, compile, and run the Licensed Work for personal, educational, research, writing, and non-commercial worldbuilding purposes.
+    
+    You may NOT:
+    (a) Sell, sublicense, rent, lease, or monetize the Licensed Work or any derivative work;
+    (b) Offer or host the Licensed Work or any derivative work as a commercial service, hosted cloud service, Software-as-a-Service (SaaS), Platform-as-a-Service (PaaS), or managed service that competes with or replicates functionality of Licensor's commercial offerings (including Asterism Studio / Asterism Cloud);
+    (c) Re-brand or redistribute the Licensed Work or derivative works as a commercial product without explicit written authorization and commercial licensing from the Licensor.
+Change Date: 2030-01-01
+Change License: Apache License, Version 2.0
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+----------------------------------------------------------------------
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Text of the Business Source License 1.1:
+
+The Licensor hereby grants you the right to copy, modify, create derivative works, redistribute, and make non-production and non-commercial use of the Licensed Work. The Licensor also grants you an Additional Use Grant as defined above.
+
+The Licensor and each Licensor Affiliate hereby grant you a worldwide, royalty-free, non-exclusive patent license to make, have made, use, sell, offer for sale, import, and otherwise transfer the Licensed Work with respect to patents owned by the Licensor or Licensor Affiliate that are infringed by the Licensed Work as delivered.
+
+Effective on the Change Date, or the fourth anniversary of the first public distribution of this version of the Licensed Work (whichever is earlier), the Licensor hereby grants you rights under the terms of the Change License, and the permissions and conditions of this License shall no longer apply.
+
+Conditions
+
+This License does not grant you rights under the Change License until the Change Date. Any use of the Licensed Work in violation of the terms of this License or the Additional Use Grant immediately terminates all rights granted to you under this License.
+
+All copies of the Licensed Work, or modifications or derivatives thereof, must include this License text, the Parameters, and all copyright, trademark, and other proprietary notices provided with the Licensed Work.
+
+You may not remove, obscure, or alter any proprietary notices or branding (including trademarks) contained within or delivered with the Licensed Work.
+
+Disclaimer of Warranties and Limitation of Liability
+
+THE LICENSED WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE LICENSED WORK OR THE USE OR OTHER DEALINGS IN THE LICENSED WORK.
