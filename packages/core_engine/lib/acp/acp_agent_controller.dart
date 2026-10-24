@@ -227,6 +227,240 @@ class OntologicalAcpTransport implements AcpTransport {
       );
     }
 
+    // 4. Decomposição ontológica para o caso de uso "Kyralin" (Mapas + Linhagem de Runas SVG + Cronologia)
+    if (lower.contains('kyralin') || lower.contains('runa')) {
+      final layoutTree = {
+        'id': 'split_kyralin_root',
+        'type': 'split',
+        'direction': 'vertical',
+        'ratio': 0.65,
+        'children': [
+          {
+            'id': 'split_kyralin_top',
+            'type': 'split',
+            'direction': 'horizontal',
+            'ratio': 0.5,
+            'children': [
+              {
+                'id': 'panel_kyralin_map',
+                'type': 'spatial_canvas',
+                'title': 'Mapa de Kyralin',
+                'props': {
+                  'node_id': 'map_kyralin',
+                  'relation': 'map_pin',
+                },
+              },
+              {
+                'id': 'panel_kyralin_graph',
+                'type': 'graph_canvas',
+                'title': 'Linhagem das Runas',
+                'props': {
+                  'root_node_id': 'rune_mother_ignis',
+                  'relation': 'rune_lineage',
+                },
+              },
+            ],
+          },
+          {
+            'id': 'split_kyralin_bottom',
+            'type': 'split',
+            'direction': 'horizontal',
+            'ratio': 0.65,
+            'children': [
+              {
+                'id': 'panel_kyralin_timeline',
+                'type': 'axis_track',
+                'title': 'Cronologia de Kyralin',
+                'props': {
+                  'schema_id': 'event_schema',
+                  'time_property': 'time_point',
+                  'lane_property': 'lane',
+                },
+              },
+              {
+                'id': 'panel_kyralin_inspector',
+                'type': 'property_inspector',
+                'title': 'Inspeção de Runa',
+                'props': {'node_id': 'rune_mother_ignis'},
+              },
+            ],
+          },
+        ],
+      };
+
+      return AcpTurnResponse(
+        replyText:
+            'Códice de Kyralin estruturado! Criei os esquemas de runas e eventos, o mapa com o pino da Runa Mãe, a árvore de derivação para as Runas Falsas com glifos vetoriais SVG e a linha do tempo cronológica.',
+        commands: [
+          // 1. Schemas
+          const CommandRequest(
+            id: 'cmd_kyr_sch_rune',
+            domain: 'schema',
+            action: 'upsert',
+            payload: {
+              'id': 'rune_schema',
+              'label': 'Runa de Kyralin',
+              'fields': {
+                'tier': {'name': 'tier', 'type': 'string', 'required': true},
+                'glyph_svg': {'name': 'glyph_svg', 'type': 'svg_path'},
+              },
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_sch_event',
+            domain: 'schema',
+            action: 'upsert',
+            payload: {
+              'id': 'event_schema',
+              'label': 'Evento Histórico de Kyralin',
+              'fields': {
+                'time_point': {
+                  'name': 'time_point',
+                  'type': 'number',
+                  'required': true,
+                },
+                'lane': {'name': 'lane', 'type': 'string'},
+              },
+            },
+          ),
+          // 2. Nodes: Mapa, Runa Mãe, Runas Falsas e Eventos Temporais
+          const CommandRequest(
+            id: 'cmd_kyr_node_map',
+            domain: 'node',
+            action: 'upsert',
+            payload: {
+              'id': 'map_kyralin',
+              'label': 'Arquipélago de Kyralin',
+              'data': {
+                'svg_path':
+                    'M 60 80 L 380 40 L 720 110 L 680 510 L 340 540 L 90 460 Z',
+              },
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_node_mother',
+            domain: 'node',
+            action: 'upsert',
+            payload: {
+              'id': 'rune_mother_ignis',
+              'schema_id': 'rune_schema',
+              'label': 'Runa Mãe: Ignis',
+              'data': {
+                'tier': 'Runa Mãe',
+                'glyph_svg': 'M 50 10 L 90 90 L 10 90 Z',
+              },
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_node_false_1',
+            domain: 'node',
+            action: 'upsert',
+            payload: {
+              'id': 'rune_false_ash',
+              'schema_id': 'rune_schema',
+              'label': 'Runa Falsa: Cinza',
+              'data': {
+                'tier': 'Runa Falsa',
+                'glyph_svg': 'M 20 20 H 80 V 80 H 20 Z',
+              },
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_node_false_2',
+            domain: 'node',
+            action: 'upsert',
+            payload: {
+              'id': 'rune_false_ember',
+              'schema_id': 'rune_schema',
+              'label': 'Runa Falsa: Brasa',
+              'data': {
+                'tier': 'Runa Falsa',
+                'glyph_svg': 'M 50 15 L 85 50 L 50 85 L 15 50 Z',
+              },
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_evt_1',
+            domain: 'node',
+            action: 'upsert',
+            payload: {
+              'id': 'evt_kyralin_1',
+              'schema_id': 'event_schema',
+              'label': 'Despertar da Runa Mãe',
+              'data': {'time_point': 100, 'lane': 'Era Primordial'},
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_evt_2',
+            domain: 'node',
+            action: 'upsert',
+            payload: {
+              'id': 'evt_kyralin_2',
+              'schema_id': 'event_schema',
+              'label': 'Forja das Runas Falsas',
+              'data': {'time_point': 250, 'lane': 'Era da Corrupção'},
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_evt_3',
+            domain: 'node',
+            action: 'upsert',
+            payload: {
+              'id': 'evt_kyralin_3',
+              'schema_id': 'event_schema',
+              'label': 'Colapso do Santuário',
+              'data': {'time_point': 400, 'lane': 'Era da Corrupção'},
+            },
+          ),
+          // 3. Edges: Pino no Mapa e Linhagem das Runas
+          const CommandRequest(
+            id: 'cmd_kyr_edge_pin',
+            domain: 'edge',
+            action: 'link',
+            payload: {
+              'from': 'map_kyralin',
+              'to': 'rune_mother_ignis',
+              'rel': 'map_pin',
+              'meta': {'x': 0.5, 'y': 0.3},
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_edge_lin_1',
+            domain: 'edge',
+            action: 'link',
+            payload: {
+              'from': 'rune_mother_ignis',
+              'to': 'rune_false_ash',
+              'rel': 'rune_lineage',
+            },
+          ),
+          const CommandRequest(
+            id: 'cmd_kyr_edge_lin_2',
+            domain: 'edge',
+            action: 'link',
+            payload: {
+              'from': 'rune_mother_ignis',
+              'to': 'rune_false_ember',
+              'rel': 'rune_lineage',
+            },
+          ),
+          // 4. View
+          CommandRequest(
+            id: 'cmd_kyr_view',
+            domain: 'view',
+            action: 'set-tree',
+            payload: {
+              'id': 'view_kyralin_codex',
+              'name': 'Códice de Kyralin',
+              'layout': jsonEncode(layoutTree),
+              'layout_tree': jsonEncode(layoutTree),
+              'activate': true,
+            },
+          ),
+        ],
+      );
+    }
+
     // Fallback conversacional simples
     return const AcpTurnResponse(
       replyText:
