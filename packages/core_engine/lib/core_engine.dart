@@ -13,5 +13,7 @@ export 'models/view_definition.dart';
 export 'repositories/graph_repository.dart';
 export 'vision/visual_inspector_service.dart';
 export 'acp/acp_agent_controller.dart';
+export 'acp/acp_cli_config.dart';
 export 'acp/acp_models.dart';
+export 'acp/cli_subprocess_acp_transport.dart';
 export 'acp/system_prompt.dart';
