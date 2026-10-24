@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
+import '../layout/workspace_selection_scope.dart';
 import 'svg_path_preview.dart';
 
 /// Gerador dinâmico de formulários para inspeção e edição de dados de nós
@@ -10,11 +11,13 @@ import 'svg_path_preview.dart';
 class PropertyInspectorPrimitive extends StatefulWidget {
   final String nodeId;
   final GraphRepository? repository;
+  final bool followSelection;
 
   const PropertyInspectorPrimitive({
     super.key,
     required this.nodeId,
     this.repository,
+    this.followSelection = true,
   });
 
   @override
@@ -24,6 +27,7 @@ class PropertyInspectorPrimitive extends StatefulWidget {
 
 class _PropertyInspectorPrimitiveState
     extends State<PropertyInspectorPrimitive> {
+  late String _activeNodeId;
   NodeEntity? _node;
   SchemaDefinition? _schema;
   List<NodeEntity> _availableNodes = const [];
@@ -49,8 +53,26 @@ class _PropertyInspectorPrimitiveState
   @override
   void initState() {
     super.initState();
+    _activeNodeId = widget.nodeId;
     _loadNodeAndSchema();
     _listenToNodes();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.followSelection) {
+      final selectedId =
+          WorkspaceSelectionScope.maybeOf(context)?.selectedNodeId;
+      if (selectedId != null && selectedId != _activeNodeId) {
+        _activeNodeId = selectedId;
+        for (final c in _fieldControllers.values) {
+          c.dispose();
+        }
+        _fieldControllers.clear();
+        _loadNodeAndSchema();
+      }
+    }
   }
 
   @override
@@ -58,6 +80,11 @@ class _PropertyInspectorPrimitiveState
     super.didUpdateWidget(oldWidget);
     if (widget.nodeId != oldWidget.nodeId ||
         widget.repository != oldWidget.repository) {
+      _activeNodeId = widget.nodeId;
+      for (final c in _fieldControllers.values) {
+        c.dispose();
+      }
+      _fieldControllers.clear();
       _nodesSubscription?.cancel();
       _loadNodeAndSchema();
       _listenToNodes();
@@ -77,8 +104,9 @@ class _PropertyInspectorPrimitiveState
     final repo = widget.repository;
     if (repo == null) return;
 
-    final node = await repo.getNode(widget.nodeId);
-    if (node != null && mounted) {
+    final targetId = _activeNodeId;
+    final node = await repo.getNode(targetId);
+    if (node != null && mounted && _activeNodeId == targetId) {
       SchemaDefinition? schema;
       if (node.schemaId != null) {
         schema = await repo.getSchema(node.schemaId!);
@@ -86,7 +114,7 @@ class _PropertyInspectorPrimitiveState
 
       final allNodes = await repo.queryNodes();
 
-      if (mounted) {
+      if (mounted && _activeNodeId == targetId) {
         setState(() {
           _node = node;
           _schema = schema;
@@ -105,7 +133,7 @@ class _PropertyInspectorPrimitiveState
       _availableNodes = nodes;
 
       for (final n in nodes) {
-        if (n.id == widget.nodeId) {
+        if (n.id == _activeNodeId) {
           if (_node == null || _node!.schemaId != n.schemaId) {
             SchemaDefinition? newSchema;
             if (n.schemaId != null) {
@@ -134,7 +162,7 @@ class _PropertyInspectorPrimitiveState
     final repo = widget.repository;
     if (repo == null) return;
 
-    await repo.patchNode(widget.nodeId, {fieldName: value});
+    await repo.patchNode(_activeNodeId, {fieldName: value});
   }
 
   Future<void> _updateLabel(String newLabel) async {
@@ -193,7 +221,7 @@ class _PropertyInspectorPrimitiveState
             children: [
               Expanded(
                 child: TextFormField(
-                  key: Key('inspector_label_${widget.nodeId}'),
+                  key: Key('inspector_label_$_activeNodeId'),
                   initialValue: node.label,
                   style: TextStyle(
                     fontSize: 16.0,
@@ -282,7 +310,7 @@ class _PropertyInspectorPrimitiveState
   Widget _buildFieldWidget(
       FieldDefinition fieldDef, dynamic currentValue, bool isDark) {
     final fieldName = fieldDef.name;
-    final fieldKey = Key('inspector_field_${widget.nodeId}_$fieldName');
+    final fieldKey = Key('inspector_field_${_activeNodeId}_$fieldName');
 
     switch (fieldDef.type) {
       case FieldType.string:
@@ -415,7 +443,7 @@ class _PropertyInspectorPrimitiveState
         final pathStr = currentValue?.toString() ?? '';
         final controller = _getControllerForField(fieldName, currentValue);
         final previewKey =
-            Key('inspector_svg_preview_${widget.nodeId}_$fieldName');
+            Key('inspector_svg_preview_${_activeNodeId}_$fieldName');
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

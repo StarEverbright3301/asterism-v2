@@ -137,16 +137,29 @@ O Asterism 2.0 substitui layouts rígidos e pré-fabricados por uma árvore JSON
 - **Decomposição nos 4 Átomos:** O `AcpAgentController` e o `OntologicalPromptParser` guiados pelo [`SYSTEM_PROMPT.md`](SYSTEM_PROMPT.md) decompõem pedidos em linguagem natural enviados no `ChatDrawer` diretamente em mutações atômicas de `schemas`, `nodes`, `edges` e `views`.
 - **Loop Obrigatório de Visão:** Após qualquer criação ou alteração de layout (`view.set` / `view.mount-html`), o agente executa automaticamente `inspect.screenshot --annotate`, analisa `ui_warnings` e aplica auto-correção de layout antes de apresentar a resposta final ao usuário no `ChatDrawer`.
 
+## 🗺️ Primitivas Espaciais, Grafos & Caso de Uso "Kyralin" (Milestone 5)
+
+### 1. `spatial_canvas` (Mapas 2D Fractais & Pinos Coordenados)
+- **Mapas Vetoriais em `InteractiveViewer`:** Renderiza mapas procedurais (`svg_path` via `SvgPathPreview`) com suporte a pan/zoom contínuos (`0.5x` a `4.0x`) e grade cartográfica adaptativa ao tema.
+- **Pinos Normalizados (`meta.x`, `meta.y`):** As arestas (`edges`) que partem do nó de mapa ativo com coordenadas normalizadas `0.0`..`1.0` são projetadas como pinos interativos posicionados proporcionalmente sobre o canvas.
+- **Drill-Down Fractal & Breadcrumbs:** Pinos com `meta.drill_down_node` permitem mergulhar em sub-mapas (ex.: Continente de Kyralin ➔ Cidade de Aethelgard) mantendo uma barra superior de *breadcrumbs* para retorno imediato a qualquer nível ancestral.
+
+### 2. `graph_canvas`, `axis_track` e `WorkspaceSelectionScope`
+- **`graph_canvas`:** Grafo direcionado de nós e arestas com algoritmos determinísticos BFS `hierarchical` e `radial` em $O(V + E)$ para 100+ nós, curvas Bézier com setas direcionais, rótulos de relação e glifos vetoriais `SvgPathPreview` renderizados dentro dos cards dos nós.
+- **`axis_track`:** Linha do tempo distribuída em raias (*swimlanes*) categorizadas, ordenando eventos por propriedades temporais (`time_point`, `year`, `epoch` ou `order`) com rolagem fluida.
+- **`WorkspaceSelectionScope`:** Barramento reativo no `WorkspaceCanvas` que sincroniza instantaneamente cliques em pinos do `spatial_canvas`, nós do `graph_canvas` ou marcos do `axis_track` com painéis irmãos de `property_inspector` e `rich_buffer`.
+- **Caso de Uso "Kyralin":** O `OntologicalPromptParser` sintetiza mundos completos (mapas fractais, facções com glifos SVG, relações políticas e cronologia histórica) a partir de um único comando em linguagem natural no `ChatDrawer`.
+
 ---
 
 ## 🧪 Qualidade de Software & Testes
 
 O monorepo é integralmente coberto por testes automatizados executados de ponta a ponta:
-- **Suíte Total:** **95 testes automatizados** (100% de aprovação).
+- **Suíte Total:** **102 testes automatizados** (100% de aprovação).
   - `packages/cli_protocol`: 16 testes (DTOs, envelopes, validação, nós de layout e telemetria visual).
-  - `packages/core_engine`: 45 testes (banco SQLite, integridade referencial, streams reativas, event sourcing, despachante IPC, encoder PNG anotado e controlador ACP ontológico com Loop Obrigatório de Visão).
+  - `packages/core_engine`: 45 testes (banco SQLite, integridade referencial, streams reativas, event sourcing, despachante IPC, encoder PNG anotado e controlador ACP ontológico com Loop Obrigatório de Visão e caso Kyralin).
   - `tools/asterism_cli`: 8 testes E2E (handshake WebSocket real, códigos POSIX, montagem de HTML e captura `inspect screenshot --annotate` via IPC).
-  - `apps/desktop_app`: 26 testes (shell zero-state, layout recursivo, split responsivo, tabs, rich_buffer, property_inspector, svg_path, sandbox JS, overlay de inspeção e chat ACP E2E).
+  - `apps/desktop_app`: 33 testes (shell zero-state, layout recursivo, `split` responsivo, `tabs`, `rich_buffer`, `property_inspector`, `svg_path`, `html_sandbox`, `spatial_canvas` fractal, `graph_canvas` para 100+ nós, `axis_track`, `WorkspaceSelectionScope`, overlay de inspeção e chat ACP E2E).
 - **Análise Estática:** 0 avisos e 0 erros via `dart analyze .`.
 - **Formatação:** 100% conforme o guia oficial do Dart (`dart format`).
 
@@ -158,7 +171,7 @@ O monorepo é integralmente coberto por testes automatizados executados de ponta
 - [x] **M2: Ponte IPC & asterism-cli (v0.2):** Servidor WebSocket local + CLI com suporte a `--stdin` e JSON Envelope.
 - [x] **M3: Motor de Layout & html_sandbox (v0.3):** Renderizador recursivo JSON-to-Widget + Editor Markdown + WebView com bridge JS.
 - [x] **M4: Olhos do Agente (Visão) & ACP (v0.4):** Captura anotada da GPU com `RepaintBoundary` + telemetria de overflow + integração de chat ACP ontológico.
-- [ ] **M5: Primitivas Espaciais & Grafos (v0.5):** Mapas fractais 2D (`SpatialCanvas`), grafos relacionais e suporte a glifos SVG (caso "Kyralin").
+- [x] **M5: Primitivas Espaciais & Grafos (v0.5):** Mapas fractais 2D (`SpatialCanvas`), grafos relacionais (`GraphCanvas`), linhas do tempo (`AxisTrack`), `WorkspaceSelectionScope` e suporte a glifos SVG (caso "Kyralin").
 
 ---
 
@@ -170,3 +183,4 @@ O **Asterism Core** (Community Edition) é distribuído sob a **[Business Source
 - Para a versão comercial com sincronização em nuvem, autenticação multi-dispositivo e IA gerenciada, consulte o **Asterism Studio / Cloud**.
 
 
+Community Edition licenciada sob [MIT License](LICENSE).

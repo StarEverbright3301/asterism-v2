@@ -6,6 +6,32 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.5.0+5] - 2026-10-24 — Milestone 5: Primitivas Espaciais & Grafos (v0.5)
+
+Quinto release do Asterism 2.0, concluindo o conjunto completo das 8 primitivas visuais com mapas 2D fractais (`spatial_canvas`), grafos relacionais direcionados (`graph_canvas`), linhas do tempo em *swimlanes* (`axis_track`), barramento reativo de seleção (`WorkspaceSelectionScope`) e a decomposição ontológica completa do caso de uso **"Kyralin"**.
+
+#### Adicionado
+- **Primitiva `spatial_canvas` com Pinos Coordenados (X, Y) & Drill-Down Fractal (#11):**
+  - Componente `SpatialCanvasPrimitive` em `apps/desktop_app/lib/ui/primitives/spatial_canvas_primitive.dart` renderizando mapas 2D procedurais (`svg_path` via `SvgPathPreview`) dentro de um `InteractiveViewer` com suporte a pan/zoom contínuos (`minScale: 0.5`, `maxScale: 4.0`).
+  - Posicionamento proporcional de pinos interativos baseado nas arestas (`edges`) de saída do nó de mapa ativo utilizando coordenadas normalizadas `meta.x` e `meta.y` (`0.0`..`1.0`).
+  - Navegação fractal (*drill-down*) para sub-mapas configurados em `meta.drill_down_node` (via duplo clique ou botão de ação no pino), com trilha de migalhas (`breadcrumbs`) no topo do painel permitindo retorno instantâneo a qualquer nível ancestral.
+  - Barramento reativo `WorkspaceSelectionScope` em `apps/desktop_app/lib/ui/layout/workspace_selection_scope.dart` sincronizando a seleção de nós entre painéis irmãos (`SpatialCanvasPrimitive`, `GraphCanvasPrimitive`, `AxisTrackPrimitive`, `PropertyInspectorPrimitive` e `RichBufferPrimitive`) sem exigir regravação da árvore de layout no SQLite.
+- **Primitivas `graph_canvas` & `axis_track` e Caso de Uso "Kyralin" (#12):**
+  - Componente `GraphCanvasPrimitive` em `apps/desktop_app/lib/ui/primitives/graph_canvas_primitive.dart` para visualização de grafos direcionados com algoritmos determinísticos BFS `hierarchical` (em camadas topológicas) e `radial` (em órbitas concêntricas) operando em tempo $O(V + E)$ para 100+ nós sem bloqueio de UI, arestas curvas Bézier com setas direcionais e rótulos de relação (`relation`), além de renderização de glifos vetoriais `SvgPathPreview` diretamente nos cards dos nós.
+  - Componente `AxisTrackPrimitive` em `apps/desktop_app/lib/ui/primitives/axis_track_primitive.dart` projetando eventos ordenados por propriedades temporais (`time_point`, `year`, `epoch`, `order`) distribuídos em raias (*swimlanes*) categorizadas com rolagem fluida bidirecional.
+  - Decomposição ontológica completa do cenário **"Kyralin"** no `OntologicalPromptParser` (`packages/core_engine/lib/acp/acp_agent_controller.dart`), permitindo que um único prompt no `ChatDrawer` construa schemas com `svg_path` e `time_point`, mapa continental com drill-down fractal para cidade, constelação de facções/glifos, eventos históricos e workspace multi-lente validado pelo Loop Obrigatório de Visão.
+
+#### Testes e Qualidade
+- Suíte completa de testes expandida para **102 testes automatizados** com 100% de aprovação nos 4 pacotes do monorepo:
+  - `packages/cli_protocol`: 16/16 testes unitários.
+  - `packages/core_engine`: 45/45 testes cobrindo banco SQLite, streams, event sourcing, servidor IPC, inspetor visual PNG, telemetria e controlador ACP ontológico (incluindo o caso Kyralin).
+  - `tools/asterism_cli`: 8/8 testes E2E com WebSocket, montagem de HTML e captura visual anotada `inspect screenshot --annotate`.
+  - `apps/desktop_app`: 33/33 testes cobrindo shell zero-state, layout recursivo, todas as 8 primitivas (`split`, `tabs`, `rich_buffer`, `property_inspector`, `html_sandbox`, `spatial_canvas`, `graph_canvas` com 100+ nós e glifos SVG, `axis_track`), `WorkspaceSelectionScope`, overlay de inspeção visual e fluxo completo de chat ACP construindo o mundo de Kyralin em tempo real.
+- Análise estática limpa com 0 avisos e 0 erros no `dart analyze .`.
+- Formatação de código 100% aderente às diretrizes oficiais com `dart format`.
+
+---
+
 ## [0.4.0+4] - 2026-10-19 — Milestone 4: Olhos do Agente (Visão) & ACP (v0.4)
 
 Quarto release do Asterism 2.0, dotando o agente de visão computacional sobre o canvas (`asterism-cli inspect screenshot --annotate`) com diagnóstico automático de anomalias espaciais (`ui_warnings`) e conectando a gaveta de chat lateral ao protocolo ACP (Agent Communication Protocol) guiado por um System Prompt Ontológico e pelo Loop Obrigatório de Visão.
