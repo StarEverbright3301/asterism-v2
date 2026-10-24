@@ -30,7 +30,8 @@ class EdgeEntity {
   int? get order => (meta['order'] as num?)?.toInt();
 
   /// Identificador do nó para navegação hierárquica (drill-down).
-  String? get drillDownNode => meta['drillDownNode'] as String?;
+  String? get drillDownNode =>
+      (meta['drillDownNode'] ?? meta['drill_down_node']) as String?;
 
   EdgeEntity copyWith({
     String? id,

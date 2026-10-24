@@ -3,18 +3,22 @@ import 'dart:async';
 import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
+import '../layout/workspace_selection_scope.dart';
+
 /// Editor Markdown contínuo com debounce de persistência em nó,
 /// proteção de foco/cursor durante updates reativos e sugestões de menção '@'.
 class RichBufferPrimitive extends StatefulWidget {
   final String nodeId;
   final GraphRepository? repository;
   final Duration debounceDuration;
+  final bool followSelection;
 
   const RichBufferPrimitive({
     super.key,
     required this.nodeId,
     this.repository,
     this.debounceDuration = const Duration(milliseconds: 250),
+    this.followSelection = true,
   });
 
   @override
@@ -22,6 +26,7 @@ class RichBufferPrimitive extends StatefulWidget {
 }
 
 class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
+  late String _activeNodeId;
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
 
@@ -37,10 +42,25 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
   @override
   void initState() {
     super.initState();
+    _activeNodeId = widget.nodeId;
     _controller = TextEditingController();
     _focusNode = FocusNode();
     _loadInitialNode();
     _listenToNodeUpdates();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.followSelection) {
+      final selectedId =
+          WorkspaceSelectionScope.maybeOf(context)?.selectedNodeId;
+      if (selectedId != null && selectedId != _activeNodeId) {
+        _flushPendingChanges();
+        _activeNodeId = selectedId;
+        _loadInitialNode();
+      }
+    }
   }
 
   @override
@@ -49,6 +69,7 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
     if (widget.nodeId != oldWidget.nodeId ||
         widget.repository != oldWidget.repository) {
       _flushPendingChanges();
+      _activeNodeId = widget.nodeId;
       _nodesSubscription?.cancel();
       _loadInitialNode();
       _listenToNodeUpdates();
@@ -69,8 +90,9 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
     final repo = widget.repository;
     if (repo == null) return;
 
-    final node = await repo.getNode(widget.nodeId);
-    if (node != null && mounted) {
+    final targetId = _activeNodeId;
+    final node = await repo.getNode(targetId);
+    if (node != null && mounted && _activeNodeId == targetId) {
       _syncedContent = node.contentMd;
       if (_controller.text != node.contentMd) {
         _controller.text = node.contentMd;
@@ -85,7 +107,7 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
     _nodesSubscription = repo.watchNodes().listen((nodes) {
       if (!mounted) return;
       for (final n in nodes) {
-        if (n.id == widget.nodeId) {
+        if (n.id == _activeNodeId) {
           // Só atualiza se o conteúdo remoto diferir do sincronizado
           if (n.contentMd != _syncedContent) {
             // Se o editor estiver focado e houver digitação não persistida, não sobrescreve
@@ -130,8 +152,9 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
     final textToSave = _controller.text;
     if (textToSave == _syncedContent) return;
 
+    final targetId = _activeNodeId;
     _syncedContent = textToSave;
-    final current = await repo.getNode(widget.nodeId);
+    final current = await repo.getNode(targetId);
     if (current != null) {
       final updated = current.copyWith(
         contentMd: textToSave,
@@ -175,7 +198,7 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
           if (mounted) {
             setState(() {
               _mentionCandidates =
-                  nodes.where((n) => n.id != widget.nodeId).toList();
+                  nodes.where((n) => n.id != _activeNodeId).toList();
               _showMentions = _mentionCandidates.isNotEmpty;
             });
           }
@@ -241,7 +264,7 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: TextField(
-              key: Key('rich_buffer_input_${widget.nodeId}'),
+              key: Key('rich_buffer_input_$_activeNodeId'),
               controller: _controller,
               focusNode: _focusNode,
               maxLines: null,
@@ -276,7 +299,7 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
                 color: mentionsBgColor,
                 borderRadius: BorderRadius.circular(8.0),
                 child: Container(
-                  key: Key('rich_buffer_mentions_${widget.nodeId}'),
+                  key: Key('rich_buffer_mentions_$_activeNodeId'),
                   constraints: const BoxConstraints(maxHeight: 180.0),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8.0),

@@ -1,9 +1,12 @@
 import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
+import '../primitives/axis_track_primitive.dart';
+import '../primitives/graph_canvas_primitive.dart';
 import '../primitives/html_sandbox_primitive.dart';
 import '../primitives/property_inspector_primitive.dart';
 import '../primitives/rich_buffer_primitive.dart';
+import '../primitives/spatial_canvas_primitive.dart';
 import 'split_primitive.dart';
 import 'tabs_primitive.dart';
 import 'visual_annotation_overlay.dart';
@@ -96,6 +99,72 @@ class LayoutNodeRenderer extends StatelessWidget {
             child: PropertyInspectorPrimitive(
               key: ValueKey<String>('primitive_${node.type}_${node.id}'),
               nodeId: nodeId,
+              repository: repository,
+            ),
+          );
+        }
+        return _buildFallbackContainer(isDark);
+
+      case 'spatial_canvas':
+        final nodeId =
+            (node.props['node_id'] ?? node.props['map_node_id']) as String?;
+        final relationFilter = node.props['relation'] as String?;
+        if (nodeId != null && repository != null) {
+          return Padding(
+            padding: const EdgeInsets.all(4.0),
+            child: SpatialCanvasPrimitive(
+              key: ValueKey<String>('primitive_${node.type}_${node.id}'),
+              nodeId: nodeId,
+              repository: repository,
+              relationFilter: relationFilter,
+            ),
+          );
+        }
+        return _buildFallbackContainer(isDark);
+
+      case 'graph_canvas':
+        if (repository != null) {
+          final rootNodeId =
+              (node.props['root_node_id'] ?? node.props['node_id']) as String?;
+          final relationFilter = (node.props['relation'] ??
+              node.props['relation_filter']) as String?;
+          final schemaFilter =
+              (node.props['schema'] ?? node.props['schema_id']) as String?;
+          final layoutMode =
+              (node.props['layout_mode'] as String?) ?? 'hierarchical';
+
+          return Padding(
+            padding: const EdgeInsets.all(4.0),
+            child: GraphCanvasPrimitive(
+              key: ValueKey<String>('primitive_${node.type}_${node.id}'),
+              rootNodeId: rootNodeId,
+              relationFilter: relationFilter,
+              schemaFilter: schemaFilter,
+              layoutMode: layoutMode,
+              repository: repository,
+            ),
+          );
+        }
+        return _buildFallbackContainer(isDark);
+
+      case 'axis_track':
+        if (repository != null) {
+          final schemaFilter =
+              (node.props['schema'] ?? node.props['schema_id']) as String?;
+          final tagFilter = node.props['tag'] as String?;
+          final timeProperty =
+              (node.props['time_property'] as String?) ?? 'time_point';
+          final laneProperty =
+              (node.props['lane_property'] as String?) ?? 'lane';
+
+          return Padding(
+            padding: const EdgeInsets.all(4.0),
+            child: AxisTrackPrimitive(
+              key: ValueKey<String>('primitive_${node.type}_${node.id}'),
+              schemaFilter: schemaFilter,
+              tagFilter: tagFilter,
+              timeProperty: timeProperty,
+              laneProperty: laneProperty,
               repository: repository,
             ),
           );
