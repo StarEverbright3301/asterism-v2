@@ -176,4 +176,11 @@ O monorepo é integralmente coberto por testes automatizados executados de ponta
 ---
 
 ## 📜 Licença
+
+O **Asterism Core** (Community Edition) é distribuído sob a **[Business Source License 1.1 (BSL 1.1)](LICENSE)**:
+- **Livre e gratuito** para uso pessoal, educacional, escrita e worldbuilding.
+- **Uso comercial reservado:** É expressamente proibido revender, empacotar comercialmente ou hospedar como serviço em nuvem concorrente (SaaS/Cloud) sem licença comercial concedida pelo autor (**Star Studios / Pedro**).
+- Para a versão comercial com sincronização em nuvem, autenticação multi-dispositivo e IA gerenciada, consulte o **Asterism Studio / Cloud**.
+
+
 Community Edition licenciada sob [MIT License](LICENSE).
