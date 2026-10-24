@@ -137,6 +137,16 @@ O Asterism 2.0 substitui layouts rígidos e pré-fabricados por uma árvore JSON
 - **Decomposição nos 4 Átomos:** O `AcpAgentController` e o `OntologicalPromptParser` guiados pelo [`SYSTEM_PROMPT.md`](SYSTEM_PROMPT.md) decompõem pedidos em linguagem natural enviados no `ChatDrawer` diretamente em mutações atômicas de `schemas`, `nodes`, `edges` e `views`.
 - **Loop Obrigatório de Visão:** Após qualquer criação ou alteração de layout (`view.set` / `view.mount-html`), o agente executa automaticamente `inspect.screenshot --annotate`, analisa `ui_warnings` e aplica auto-correção de layout antes de apresentar a resposta final ao usuário no `ChatDrawer`.
 
+### 3. Configuração de ACP CLI & Barra Rica do Composer (`ChatDrawer`)
+- **Runtime ACP Inicializado no Boot (`AsterismApp`):** O `desktop_app` inicializa automaticamente o `AcpAgentController`, `VisualInspectorService` e `AcpConfigStore` (`~/.asterism/acp_config.json`), habilitando o chat ontológico imediatamente ao abrir o aplicativo.
+- **Provedores ACP CLI (`AcpSettingsDialog` & `CliSubprocessAcpTransport`):** Modal de configuração acessível pelo ícone de engrenagem no `ChatDrawer` com presets para **Motor Ontológico Integrado**, **Claude Code CLI (`claude`)**, **Gemini CLI (`gemini`)**, **OpenAI Codex CLI (`codex`)** ou executável customizado via subprocesso.
+- **Barra Rica do Composer:**
+  - **Importar Contexto (`+`):** Anexa arquivos locais (`.md`, `.json`, `.csv`, `.txt`) ou trechos de texto como chips de contexto no prompt.
+  - **Mencionar Nó (`@`):** Busca nós do grafo SQLite em tempo real e insere referências `@[Label](node:id)` com injeção automática do payload do nó no contexto do agente.
+  - **Skills Ontológicas (`/`):** Menu rápido de comandos estruturados (`/kyralin`, `/rpg-sheet`, `/bug-tracker`, `/inspect-layout`, `/snapshot`).
+  - **Query Rápida no Grafo (Lupa):** Inspeciona entidades do banco SQLite sem sair do composer.
+  - **Seletores de Modelo e Raciocínio (`Reasoning Effort`):** Permite escolher o modelo ativo e o nível de esforço de raciocínio (`low`, `medium`, `high`, `max`) de acordo com o provedor ACP configurado.
+
 ## 🗺️ Primitivas Espaciais, Grafos & Caso de Uso "Kyralin" (Milestone 5)
 
 ### 1. `spatial_canvas` (Mapas 2D Fractais & Pinos Coordenados)
@@ -155,11 +165,11 @@ O Asterism 2.0 substitui layouts rígidos e pré-fabricados por uma árvore JSON
 ## 🧪 Qualidade de Software & Testes
 
 O monorepo é integralmente coberto por testes automatizados executados de ponta a ponta:
-- **Suíte Total:** **102 testes automatizados** (100% de aprovação).
+- **Suíte Total:** **111 testes automatizados** (100% de aprovação).
   - `packages/cli_protocol`: 16 testes (DTOs, envelopes, validação, nós de layout e telemetria visual).
-  - `packages/core_engine`: 45 testes (banco SQLite, integridade referencial, streams reativas, event sourcing, despachante IPC, encoder PNG anotado e controlador ACP ontológico com Loop Obrigatório de Visão e caso Kyralin).
+  - `packages/core_engine`: 50 testes (banco SQLite, integridade referencial, streams reativas, event sourcing, despachante IPC, encoder PNG anotado, configuração `AcpCliConfig`/`CliSubprocessAcpTransport` e controlador ACP ontológico com Loop Obrigatório de Visão e caso Kyralin).
   - `tools/asterism_cli`: 8 testes E2E (handshake WebSocket real, códigos POSIX, montagem de HTML e captura `inspect screenshot --annotate` via IPC).
-  - `apps/desktop_app`: 33 testes (shell zero-state, layout recursivo, `split` responsivo, `tabs`, `rich_buffer`, `property_inspector`, `svg_path`, `html_sandbox`, `spatial_canvas` fractal, `graph_canvas` para 100+ nós, `axis_track`, `WorkspaceSelectionScope`, overlay de inspeção e chat ACP E2E).
+  - `apps/desktop_app`: 37 testes (shell zero-state, inicialização automática do runtime ACP, modal `AcpSettingsDialog`, barra rica do composer com `+`/`@`/`/`/query/modelo/raciocínio, layout recursivo, todas as 8 primitivas visuais, `WorkspaceSelectionScope`, overlay de inspeção e chat ACP E2E).
 - **Análise Estática:** 0 avisos e 0 erros via `dart analyze .`.
 - **Formatação:** 100% conforme o guia oficial do Dart (`dart format`).
 
