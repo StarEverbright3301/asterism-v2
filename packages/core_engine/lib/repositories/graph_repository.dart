@@ -329,6 +329,10 @@ class SqliteGraphRepository implements GraphRepository {
         afterState: edge.toJson(),
       );
     });
+
+    if (!_nodeEventController.isClosed) {
+      _nodeEventController.add(null);
+    }
   }
 
   @override
@@ -344,6 +348,10 @@ class SqliteGraphRepository implements GraphRepository {
         affectedIds: [sourceId, targetId],
       );
     });
+
+    if (!_nodeEventController.isClosed) {
+      _nodeEventController.add(null);
+    }
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'layout/layout_node_renderer.dart';
 import 'layout/visual_annotation_overlay.dart';
+import 'layout/workspace_selection_scope.dart';
 
 /// Canvas principal do Asterism onde as Lentes e Primitivas Visuais são projetadas.
 ///
@@ -35,6 +36,8 @@ class WorkspaceCanvas extends StatefulWidget {
 class _WorkspaceCanvasState extends State<WorkspaceCanvas> {
   ViewDefinition? _activeView;
   StreamSubscription<ViewDefinition?>? _viewSubscription;
+  final WorkspaceSelectionController _selectionController =
+      WorkspaceSelectionController();
 
   @override
   void initState() {
@@ -54,6 +57,7 @@ class _WorkspaceCanvasState extends State<WorkspaceCanvas> {
   @override
   void dispose() {
     _viewSubscription?.cancel();
+    _selectionController.dispose();
     super.dispose();
   }
 
@@ -144,14 +148,17 @@ class _WorkspaceCanvasState extends State<WorkspaceCanvas> {
     final effectiveInspector =
         widget.visualInspector ?? widget.dispatcher?.visualInspector;
 
-    return VisualAnnotationScope(
-      showAnnotations: widget.showAnnotations,
-      inspector: effectiveInspector,
-      child: Container(
-        color: backgroundColor,
-        width: double.infinity,
-        height: double.infinity,
-        child: content,
+    return WorkspaceSelectionScope(
+      notifier: _selectionController,
+      child: VisualAnnotationScope(
+        showAnnotations: widget.showAnnotations,
+        inspector: effectiveInspector,
+        child: Container(
+          color: backgroundColor,
+          width: double.infinity,
+          height: double.infinity,
+          child: content,
+        ),
       ),
     );
   }

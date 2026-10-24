@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../primitives/html_sandbox_primitive.dart';
 import '../primitives/property_inspector_primitive.dart';
 import '../primitives/rich_buffer_primitive.dart';
+import '../primitives/spatial_canvas_primitive.dart';
 import 'split_primitive.dart';
 import 'tabs_primitive.dart';
 import 'visual_annotation_overlay.dart';
@@ -97,6 +98,23 @@ class LayoutNodeRenderer extends StatelessWidget {
               key: ValueKey<String>('primitive_${node.type}_${node.id}'),
               nodeId: nodeId,
               repository: repository,
+            ),
+          );
+        }
+        return _buildFallbackContainer(isDark);
+
+      case 'spatial_canvas':
+        final nodeId =
+            (node.props['node_id'] ?? node.props['map_node_id']) as String?;
+        final relationFilter = node.props['relation'] as String?;
+        if (nodeId != null && repository != null) {
+          return Padding(
+            padding: const EdgeInsets.all(4.0),
+            child: SpatialCanvasPrimitive(
+              key: ValueKey<String>('primitive_${node.type}_${node.id}'),
+              nodeId: nodeId,
+              repository: repository,
+              relationFilter: relationFilter,
             ),
           );
         }
