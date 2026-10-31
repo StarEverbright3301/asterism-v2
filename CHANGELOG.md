@@ -6,6 +6,35 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.6.0+6] - 2026-10-24 — Inicialização do Runtime ACP, Config ACP CLI & Barra Rica do Composer (#19)
+
+Sexto release do Asterism 2.0, inicializando o runtime ACP completo diretamente no `AsterismApp`, introduzindo o gerenciamento persistente de provedores externos de IA via CLI (`~/.asterism/acp_config.json`) com transporte por subprocesso (`CliSubprocessAcpTransport`), e expandindo o `ChatDrawer` com uma barra rica de composer para importação de contexto, menções a nós, skills ontológicas, busca rápida no grafo e seletores dinâmicos de modelo e nível de raciocínio.
+
+#### Adicionado
+- **Inicialização Automática do Runtime ACP no `AsterismApp` (#19):**
+  - Instanciação automática de `EventSourcingManager`, `VisualInspectorService`, `IpcCommandDispatcher`, `AcpConfigStore` (`~/.asterism/acp_config.json`) e `AcpAgentController` no ciclo de vida do `AsterismApp` (`apps/desktop_app/lib/main.dart`), conectando o `WorkspaceCanvas` e o `ChatDrawer` desde o boot sem exigir injeção manual externa.
+- **Configuração de Provedores ACP CLI (`AcpCliConfig`, `AcpSettingsDialog` e `CliSubprocessAcpTransport` — #19):**
+  - Modelos `AcpCliConfig`, `AcpCliPreset`, `AcpModelOption`, `AcpReasoningOption` e persistência local em `~/.asterism/acp_config.json` via `AcpConfigStore` (`packages/core_engine/lib/acp/acp_cli_config.dart`), com presets prontos para **Motor Ontológico Integrado (Built-in)**, **Claude Code CLI (`claude`)**, **Gemini CLI (`gemini`)** e **OpenAI Codex CLI (`codex`)**, além de suporte a comandos customizados.
+  - Transporte `CliSubprocessAcpTransport` (`packages/core_engine/lib/acp/cli_subprocess_acp_transport.dart`) capaz de invocar binários externos de agentes CLI com substituição segura dos placeholders `{model}`, `{reasoning}` e `{system_prompt}`, injeção de variáveis de ambiente (`ASTERISM_MODEL`, `ASTERISM_REASONING_EFFORT`) e fallback resiliente para o `OntologicalAcpTransport` embutido, preservando o Loop Obrigatório de Visão (`inspect.screenshot --annotate`).
+  - Modal `AcpSettingsDialog` (`apps/desktop_app/lib/ui/acp_settings_dialog.dart`) acessível pelo botão de engrenagem no cabeçalho do `ChatDrawer` para alternância de preset, edição de executável, argumentos, timeout e envio via `stdin`.
+- **Barra Rica do Composer no `ChatDrawer` (#19):**
+  - **Botão `+` (Importar Arquivo/Contexto):** Anexa arquivos Markdown, JSON, CSV ou TXT (ou trechos colados manualmente) em chips removíveis na bandeja de contexto do composer.
+  - **Botão `@` (Mencionar Nó):** Popover com busca instantânea nos nós do SQLite (`repository.searchNodes`), inserindo tokens `@[Label](node:id)` no prompt e resolvendo os dados completos dos nós mencionados no contexto enviado ao agente.
+  - **Botão `/` (Skills & Comandos Rápidos):** Catálogo interativo de skills ontológicas (`/kyralin`, `/rpg-sheet`, `/bug-tracker`, `/inspect-layout`, `/snapshot`) que preenchem ou disparam fluxos estruturados no `ChatDrawer`.
+  - **Botão de Query Rápida no Grafo (Lupa):** Popover de inspeção imediata de nós do banco SQLite com filtro textual e ação de anexar o nó diretamente ao prompt.
+  - **Seletores Dinâmicos de Modelo e Nível de Raciocínio (`Reasoning Effort`):** Dropdowns na barra inferior do composer sincronizados com o preset ACP ativo (ex.: `claude-sonnet-4-5`, `gemini-2.5-pro`, `o3` e níveis `low`, `medium`, `high`, `max`).
+
+#### Testes e Qualidade
+- Suíte completa de testes expandida para **111 testes automatizados** com 100% de aprovação nos 4 pacotes do monorepo:
+  - `packages/cli_protocol`: 16/16 testes unitários.
+  - `packages/core_engine`: 50/50 testes (incluindo `acp_cli_config_test.dart` para presets, serialização `acp_config.json`, resolução de modelo/raciocínio e `CliSubprocessAcpTransport`).
+  - `tools/asterism_cli`: 8/8 testes E2E.
+  - `apps/desktop_app`: 37/37 testes (incluindo `chat_composer_features_test.dart` cobrindo inicialização de runtime no `AsterismApp`, modal `AcpSettingsDialog`, menções `@`, skills `/`, anexos `+`, query rápida e seletores de modelo/raciocínio).
+- Análise estática limpa com 0 avisos e 0 erros no `dart analyze .`.
+- Formatação de código 100% aderente às diretrizes oficiais com `dart format`.
+
+---
+
 ## [0.5.0+5] - 2026-10-24 — Milestone 5: Primitivas Espaciais & Grafos (v0.5)
 
 Quinto release do Asterism 2.0, concluindo o conjunto completo das 8 primitivas visuais com mapas 2D fractais (`spatial_canvas`), grafos relacionais direcionados (`graph_canvas`), linhas do tempo em *swimlanes* (`axis_track`), barramento reativo de seleção (`WorkspaceSelectionScope`) e a decomposição ontológica completa do caso de uso **"Kyralin"**.
