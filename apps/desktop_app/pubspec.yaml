@@ -16,6 +16,7 @@ dependencies:
     path: ../../packages/core_engine
   google_fonts: ^8.2.1
   flutter_markdown: ^0.7.7+1
+  webview_windows: ^0.4.0
 
 dev_dependencies:
   flutter_test:
