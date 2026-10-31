@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cli_protocol/cli_protocol.dart';
+
 import 'acp_agent_controller.dart';
 import 'acp_cli_config.dart';
 import 'acp_credentials_store.dart';
 import 'acp_models.dart';
+import 'acp_tools_catalog.dart';
 import 'ollama_acp_transport.dart';
 
 /// Assinatura de handler HTTP injetável para testes unitários de chamadas BYOK.
@@ -101,7 +104,7 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
         };
         final body = <String, dynamic>{
           'model': model,
-          'response_format': {'type': 'json_object'},
+          'tools': AcpToolsCatalog.toOpenAiTools(),
           'messages': [
             {'role': 'system', 'content': enrichedSystem},
             {'role': 'user', 'content': userPrompt},
@@ -113,6 +116,29 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
         final firstMsg = choices != null && choices.isNotEmpty
             ? (choices.first as Map)['message'] as Map?
             : null;
+
+        // Suporte formal a Tool Calling nativo da OpenAI
+        final rawToolCalls = firstMsg?['tool_calls'] as List?;
+        if (rawToolCalls != null && rawToolCalls.isNotEmpty) {
+          final commands = <CommandRequest>[];
+          for (final tc in rawToolCalls) {
+            final fn = (tc as Map)['function'] as Map?;
+            if (fn != null) {
+              final name = fn['name']?.toString() ?? '';
+              Map<String, dynamic> args = const {};
+              try {
+                args = (jsonDecode(fn['arguments']?.toString() ?? '{}') as Map).cast<String, dynamic>();
+              } catch (_) {}
+              commands.add(AcpToolsCatalog.mapToolCallToCommand(name, args, requestId: tc['id']?.toString()));
+            }
+          }
+          final replyText = firstMsg?['content']?.toString();
+          return AcpTurnResponse(
+            replyText: (replyText != null && replyText.isNotEmpty) ? replyText : 'Executando ferramentas...',
+            commands: commands,
+          );
+        }
+
         final content = firstMsg?['content']?.toString() ?? '';
         return OllamaAcpTransport.parseStructuredOrFallbackResponse(content);
       }
@@ -128,6 +154,7 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
           'model': model,
           'max_tokens': 4096,
           'system': enrichedSystem,
+          'tools': AcpToolsCatalog.toAnthropicTools(),
           'messages': [
             {'role': 'user', 'content': userPrompt},
           ],
@@ -135,6 +162,25 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
         final rawResp = await _executePost(uri, headers, body);
         final decoded = jsonDecode(rawResp) as Map<String, dynamic>;
         final contentBlocks = decoded['content'] as List?;
+
+        // Suporte formal a Tool Calling nativo da Anthropic
+        final toolUseBlocks = contentBlocks?.where((b) => (b as Map)['type'] == 'tool_use').toList();
+        if (toolUseBlocks != null && toolUseBlocks.isNotEmpty) {
+          final commands = <CommandRequest>[];
+          for (final b in toolUseBlocks) {
+            final m = b as Map;
+            final name = m['name']?.toString() ?? '';
+            final input = (m['input'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+            commands.add(AcpToolsCatalog.mapToolCallToCommand(name, input, requestId: m['id']?.toString()));
+          }
+          final textBlocks = contentBlocks?.where((b) => (b as Map)['type'] == 'text').toList();
+          final text = (textBlocks != null && textBlocks.isNotEmpty) ? (textBlocks.first as Map)['text']?.toString() : null;
+          return AcpTurnResponse(
+            replyText: (text != null && text.isNotEmpty) ? text : 'Executando ferramentas...',
+            commands: commands,
+          );
+        }
+
         final textContent = contentBlocks != null && contentBlocks.isNotEmpty
             ? (contentBlocks.first as Map)['text']?.toString() ?? ''
             : '';
@@ -164,6 +210,7 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
             ],
           },
         ],
+        'tools': [AcpToolsCatalog.toGeminiTools()],
         'generationConfig': {
           'responseMimeType': 'application/json',
         },
@@ -175,6 +222,25 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
           ? (candidates.first as Map)['content'] as Map?
           : null;
       final parts = firstContent?['parts'] as List?;
+
+      // Suporte formal a Tool Calling nativo do Google Gemini
+      final fnCalls = parts?.where((p) => (p as Map).containsKey('functionCall')).toList();
+      if (fnCalls != null && fnCalls.isNotEmpty) {
+        final commands = <CommandRequest>[];
+        for (final p in fnCalls) {
+          final fn = (p as Map)['functionCall'] as Map;
+          final name = fn['name']?.toString() ?? '';
+          final args = (fn['args'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+          commands.add(AcpToolsCatalog.mapToolCallToCommand(name, args));
+        }
+        final textParts = parts?.where((p) => (p as Map).containsKey('text')).toList();
+        final text = (textParts != null && textParts.isNotEmpty) ? (textParts.first as Map)['text']?.toString() : null;
+        return AcpTurnResponse(
+          replyText: (text != null && text.isNotEmpty) ? text : 'Executando ferramentas...',
+          commands: commands,
+        );
+      }
+
       final textContent = parts != null && parts.isNotEmpty
           ? (parts.first as Map)['text']?.toString() ?? ''
           : '';

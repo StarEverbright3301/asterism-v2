@@ -21,6 +21,10 @@ abstract class AcpTransport {
   });
 }
 
+/// Interface marcadora para transportes que suportam múltiplos turnos sucessivos
+/// de raciocínio e execução iterativa de ferramentas no mesmo ciclo de mensagem.
+abstract class MultiTurnAcpTransport implements AcpTransport {}
+
 /// Transporte ontológico padrão do Asterism 2.0.
 ///
 /// Analisa comandos explícitos emitidos pelo usuário, executa skills de barra (`/`)
@@ -574,6 +578,7 @@ class AcpAgentController {
   final String systemPrompt;
   final AcpTransport? _injectedTransport;
   final AcpCredentialsStore? _credentialsStore;
+  final int maxTurns;
 
   AcpCliConfig _config;
   late AcpTransport _transport;
@@ -594,6 +599,7 @@ class AcpAgentController {
     String? systemPrompt,
     AcpCliConfig? config,
     AcpCredentialsStore? credentialsStore,
+    this.maxTurns = 5,
   })  : _injectedTransport = transport,
         _credentialsStore = credentialsStore,
         _config = config ?? const AcpCliConfig.builtin(),
@@ -697,34 +703,48 @@ class AcpAgentController {
     _messages.add(userMsg);
     _messagesController.add(List.unmodifiable(_messages));
 
-    // 1. Gera o plano de turno via transporte ontológico, Ollama, BYOK ou CLI externa
-    final turnResponse = await _transport.generateTurn(
-      userPrompt: prompt,
-      history: _messages,
-      systemPrompt: systemPrompt,
-    );
-    _streamingStatus = null;
-    if (!_streamingStatusController.isClosed) {
-      _streamingStatusController.add(null);
-    }
-
     final executedToolCalls = <AcpToolCallRecord>[];
     bool hasViewMutation = false;
+    String finalReplyText = '';
+    int currentTurn = 0;
 
-    // 2. Executa sequencialmente os comandos planejados
-    for (final cmd in turnResponse.commands) {
-      final envelope = await dispatcher.dispatch(cmd);
-      executedToolCalls.add(
-        AcpToolCallRecord(
-          request: cmd,
-          envelope: envelope,
-          isAutoVision: false,
-        ),
+    // Loop multi-turn com tool calling iterativo
+    while (currentTurn < maxTurns) {
+      currentTurn++;
+
+      // 1. Gera o plano do turno
+      final turnResponse = await _transport.generateTurn(
+        userPrompt: prompt,
+        history: _messages,
+        systemPrompt: systemPrompt,
       );
+      _streamingStatus = null;
+      if (!_streamingStatusController.isClosed) {
+        _streamingStatusController.add(null);
+      }
 
-      if (cmd.domain == 'view' &&
-          (cmd.action == 'set-tree' || cmd.action == 'mount-html')) {
-        hasViewMutation = true;
+      finalReplyText = turnResponse.replyText;
+
+      // 2. Executa sequencialmente os comandos deste turno
+      for (final cmd in turnResponse.commands) {
+        final envelope = await dispatcher.dispatch(cmd);
+        executedToolCalls.add(
+          AcpToolCallRecord(
+            request: cmd,
+            envelope: envelope,
+            isAutoVision: false,
+          ),
+        );
+
+        if (cmd.domain == 'view' &&
+            (cmd.action == 'set-tree' || cmd.action == 'mount-html')) {
+          hasViewMutation = true;
+        }
+      }
+
+      // Se o turno não gerou comandos ou o transporte não é multi-turn, encerra o loop
+      if (turnResponse.commands.isEmpty || _transport is! MultiTurnAcpTransport) {
+        break;
       }
     }
 
@@ -734,11 +754,11 @@ class AcpAgentController {
     String? screenshotPath;
     final uiWarnings = <String>[];
 
-    final lastCmd =
-        turnResponse.commands.isNotEmpty ? turnResponse.commands.last : null;
-    final alreadyInspected = lastCmd != null &&
-        lastCmd.domain == 'inspect' &&
-        lastCmd.action == 'screenshot';
+    final lastExecuted =
+        executedToolCalls.isNotEmpty ? executedToolCalls.last.request : null;
+    final alreadyInspected = lastExecuted != null &&
+        lastExecuted.domain == 'inspect' &&
+        lastExecuted.action == 'screenshot';
 
     if (hasViewMutation && !alreadyInspected) {
       final visionCmd = CommandRequest(
@@ -768,7 +788,7 @@ class AcpAgentController {
     final assistantMsg = AcpMessage(
       id: 'msg_assistant_${DateTime.now().microsecondsSinceEpoch}',
       role: AcpMessageRole.assistant,
-      content: turnResponse.replyText,
+      content: finalReplyText,
       timestamp: DateTime.now(),
       toolCalls: executedToolCalls,
       screenshotPath: screenshotPath,

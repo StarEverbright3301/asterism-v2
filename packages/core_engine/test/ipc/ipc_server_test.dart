@@ -75,6 +75,13 @@ void main() {
         receivedEnvelopes.add(CommandEnvelope.fromJson(decoded));
       });
 
+      Future<void> waitForCount(int targetCount) async {
+        final sw = Stopwatch()..start();
+        while (receivedEnvelopes.length < targetCount && sw.elapsedMilliseconds < 2000) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      }
+
       // 3.1 Envia comando válido: schema.upsert
       final schemaReq = CommandRequest(
         id: 'ws_sch_1',
@@ -90,7 +97,7 @@ void main() {
         },
       );
       socket.add(jsonEncode(schemaReq.toJson()));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await waitForCount(1);
 
       expect(receivedEnvelopes.length, equals(1));
       expect(receivedEnvelopes.last.ok, isTrue);
@@ -111,7 +118,7 @@ void main() {
         },
       );
       socket.add(jsonEncode(nodeReq.toJson()));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await waitForCount(2);
 
       expect(receivedEnvelopes.length, equals(2));
       expect(receivedEnvelopes.last.ok, isTrue);
@@ -128,7 +135,7 @@ void main() {
         payload: {'search': 'Fios'},
       );
       socket.add(jsonEncode(queryReq.toJson()));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await waitForCount(3);
 
       expect(receivedEnvelopes.length, equals(3));
       expect(receivedEnvelopes.last.ok, isTrue);
@@ -137,7 +144,7 @@ void main() {
 
       // 3.4 Envia JSON malformado e valida resiliência sem quebra de conexão
       socket.add('{invalid_malformed_json');
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await waitForCount(4);
 
       expect(receivedEnvelopes.length, equals(4));
       expect(receivedEnvelopes.last.ok, isFalse);
@@ -152,7 +159,7 @@ void main() {
         payload: {'steps': 1},
       );
       socket.add(jsonEncode(undoReq.toJson()));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await waitForCount(5);
 
       expect(receivedEnvelopes.length, equals(5));
       expect(receivedEnvelopes.last.ok, isTrue);
