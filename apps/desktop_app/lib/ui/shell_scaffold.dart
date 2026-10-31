@@ -12,6 +12,8 @@ class ShellScaffold extends StatefulWidget {
   final GraphRepository? repository;
   final IpcCommandDispatcher? dispatcher;
   final AcpAgentController? acpController;
+  final WorkspaceManager? workspaceManager;
+  final ValueChanged<ActiveWorkspaceSession>? onWorkspaceSessionChanged;
 
   const ShellScaffold({
     super.key,
@@ -21,6 +23,8 @@ class ShellScaffold extends StatefulWidget {
     this.repository,
     this.dispatcher,
     this.acpController,
+    this.workspaceManager,
+    this.onWorkspaceSessionChanged,
   });
 
   @override
@@ -51,6 +55,8 @@ class _ShellScaffoldState extends State<ShellScaffold> {
             child: WorkspaceCanvas(
               repository: widget.repository,
               dispatcher: widget.dispatcher,
+              workspaceManager: widget.workspaceManager,
+              onWorkspaceSessionChanged: widget.onWorkspaceSessionChanged,
               child: widget.canvasChild,
             ),
           ),

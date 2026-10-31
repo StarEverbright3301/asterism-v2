@@ -28,6 +28,17 @@ class CliSubprocessAcpTransport implements AcpTransport {
     this.processRunner,
   }) : fallbackTransport = fallbackTransport ?? OntologicalAcpTransport();
 
+  /// Determina se o executável resolvido requer `runInShell: true`.
+  ///
+  /// No Windows, executáveis `.exe` diretos devem rodar com `runInShell: false`
+  /// para evitar o flash de janela do `cmd.exe`. Apenas scripts `.cmd` e `.bat`
+  /// requerem `runInShell: true`.
+  static bool shouldRunInShell(String resolvedExecutable) {
+    if (!Platform.isWindows) return false;
+    final lower = resolvedExecutable.trim().toLowerCase();
+    return lower.endsWith('.cmd') || lower.endsWith('.bat');
+  }
+
   @override
   Future<AcpTurnResponse> generateTurn({
     required String userPrompt,
@@ -70,28 +81,35 @@ class CliSubprocessAcpTransport implements AcpTransport {
           environment: env,
           workingDirectory: config.workingDirectory,
         );
-      } else if (config.passPromptViaStdin) {
-        final process = await Process.start(
-          config.executable,
-          config.arguments,
-          environment: env,
-          workingDirectory: config.workingDirectory,
-          runInShell: true,
-        );
-        process.stdin.writeln(composedPrompt);
-        await process.stdin.close();
-        final stdoutStr = await process.stdout.transform(utf8.decoder).join();
-        final stderrStr = await process.stderr.transform(utf8.decoder).join();
-        final exitCode = await process.exitCode;
-        result = ProcessResult(process.pid, exitCode, stdoutStr, stderrStr);
       } else {
-        result = await Process.run(
-          config.executable,
-          effectiveArgs,
-          environment: env,
-          workingDirectory: config.workingDirectory,
-          runInShell: true,
-        );
+        final resolvedExe =
+            AcpCliConfigStore.resolveExecutablePath(config.executable) ??
+                config.executable;
+        final useShell = shouldRunInShell(resolvedExe);
+
+        if (config.passPromptViaStdin) {
+          final process = await Process.start(
+            resolvedExe,
+            config.arguments,
+            environment: env,
+            workingDirectory: config.workingDirectory,
+            runInShell: useShell,
+          );
+          process.stdin.writeln(composedPrompt);
+          await process.stdin.close();
+          final stdoutStr = await process.stdout.transform(utf8.decoder).join();
+          final stderrStr = await process.stderr.transform(utf8.decoder).join();
+          final exitCode = await process.exitCode;
+          result = ProcessResult(process.pid, exitCode, stdoutStr, stderrStr);
+        } else {
+          result = await Process.run(
+            resolvedExe,
+            effectiveArgs,
+            environment: env,
+            workingDirectory: config.workingDirectory,
+            runInShell: useShell,
+          );
+        }
       }
 
       if (result.exitCode == 0) {

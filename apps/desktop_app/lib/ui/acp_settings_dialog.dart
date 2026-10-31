@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 class AcpSettingsDialog extends StatefulWidget {
   final AcpAgentController controller;
   final AcpCliConfigStore? configStore;
+  final AcpRuntimeScanner? runtimeScanner;
 
   const AcpSettingsDialog({
     super.key,
     required this.controller,
     this.configStore,
+    this.runtimeScanner,
   });
 
   @override
@@ -27,6 +29,8 @@ class _AcpSettingsDialogState extends State<AcpSettingsDialog> {
 
   bool? _isCliAvailable;
   String? _verifiedExecutable;
+  bool _isScanning = false;
+  AcpRuntimeScanResult? _scanResult;
 
   @override
   void initState() {
@@ -40,6 +44,7 @@ class _AcpSettingsDialogState extends State<AcpSettingsDialog> {
     _modelController = TextEditingController(text: current.selectedModel);
     _asterismCliPathController =
         TextEditingController(text: current.asterismCliPath ?? 'asterism-cli');
+    _scanResult = widget.controller.lastScanResult;
   }
 
   @override
@@ -70,6 +75,33 @@ class _AcpSettingsDialogState extends State<AcpSettingsDialog> {
       _isCliAvailable = available;
       _verifiedExecutable = exec;
     });
+  }
+
+  Future<void> _scanRuntimes() async {
+    if (_isScanning) return;
+    setState(() {
+      _isScanning = true;
+    });
+    try {
+      final result = await widget.controller.scanRuntimes(
+        scanner: widget.runtimeScanner,
+      );
+      if (!mounted) return;
+      final best = result.selectBestDefaultConfig();
+      setState(() {
+        _scanResult = result;
+        _selectedPreset = best.preset;
+        _executableController.text = best.executable;
+        _argsController.text = best.arguments.join(' ');
+        _modelController.text = best.selectedModel;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isScanning = false;
+        });
+      }
+    }
   }
 
   void _handleSave() {
@@ -241,6 +273,43 @@ class _AcpSettingsDialogState extends State<AcpSettingsDialog> {
                           ),
                         ],
                       ),
+                      if (_scanResult != null) ...[
+                        const SizedBox(height: 8.0),
+                        Container(
+                          key: const Key('acp_scan_result_banner'),
+                          padding: const EdgeInsets.all(10.0),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF18181B)
+                                : const Color(0xFFF4F4F5),
+                            borderRadius: BorderRadius.circular(6.0),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF27272A)
+                                  : const Color(0xFFE4E4E7),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _scanResult!.ollamaModels.isNotEmpty
+                                    ? 'Ollama ativo (${_scanResult!.ollamaModels.join(', ')})'
+                                    : 'Ollama local: nenhum modelo ativo detectado.',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4.0),
+                              Text(
+                                'Presets disponíveis: ${_scanResult!.availablePresets.map((p) => p.label).join(' · ')}',
+                                style: const TextStyle(fontSize: 11.0),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (_isCliAvailable != null) ...[
                         const SizedBox(height: 8.0),
                         Container(
@@ -291,12 +360,27 @@ class _AcpSettingsDialogState extends State<AcpSettingsDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  OutlinedButton.icon(
-                    key: const Key('acp_verify_cli_button'),
-                    onPressed: _verifyCli,
-                    icon: const Icon(Icons.terminal, size: 16.0),
-                    label: const Text('Verificar CLI'),
+                  Flexible(
+                    child: Wrap(
+                      spacing: 8.0,
+                      runSpacing: 6.0,
+                      children: [
+                        OutlinedButton.icon(
+                          key: const Key('acp_verify_cli_button'),
+                          onPressed: _verifyCli,
+                          icon: const Icon(Icons.terminal, size: 15.0),
+                          label: const Text('Verificar CLI'),
+                        ),
+                        OutlinedButton.icon(
+                          key: const Key('acp_scan_runtimes_button'),
+                          onPressed: _isScanning ? null : _scanRuntimes,
+                          icon: const Icon(Icons.radar, size: 15.0),
+                          label: const Text('Auto-Detectar no PC'),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8.0),
                   FilledButton(
                     key: const Key('acp_save_settings_button'),
                     onPressed: _handleSave,

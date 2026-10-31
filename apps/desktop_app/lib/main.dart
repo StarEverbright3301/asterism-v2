@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
+import 'theme/asterism_tokens.dart';
 import 'ui/layout/workspace_selection_scope.dart';
 import 'ui/shell_scaffold.dart';
 
@@ -12,6 +13,8 @@ void main() {
   runApp(
     const AsterismApp(
       enableIpcServer: true,
+      usePersistentStorage: true,
+      autoScanRuntimes: true,
     ),
   );
 }
@@ -25,8 +28,10 @@ class AsterismApp extends StatefulWidget {
   final IpcServer? ipcServer;
   final IpcCommandDispatcher? dispatcher;
   final AcpAgentController? acpController;
+  final WorkspaceManager? workspaceManager;
   final bool enableIpcServer;
   final bool usePersistentStorage;
+  final bool autoScanRuntimes;
 
   const AsterismApp({
     super.key,
@@ -34,8 +39,10 @@ class AsterismApp extends StatefulWidget {
     this.ipcServer,
     this.dispatcher,
     this.acpController,
+    this.workspaceManager,
     this.enableIpcServer = false,
     this.usePersistentStorage = false,
+    this.autoScanRuntimes = false,
   });
 
   @override
@@ -44,10 +51,14 @@ class AsterismApp extends StatefulWidget {
 
 class _AsterismAppState extends State<AsterismApp> {
   SqliteEngine? _ownedEngine;
+  GraphRepository? _ownedRepository;
   GraphRepository? _repository;
   IpcServer? _ipcServer;
   IpcCommandDispatcher? _dispatcher;
   AcpAgentController? _acpController;
+  AcpAgentController? _ownedAcpController;
+  WorkspaceManager? _workspaceManager;
+  WorkspaceManager? _ownedWorkspaceManager;
   final WorkspaceSelectionController _selectionController =
       WorkspaceSelectionController();
 
@@ -55,6 +66,9 @@ class _AsterismAppState extends State<AsterismApp> {
   void initState() {
     super.initState();
     _initRuntimeSynchronously();
+    if (widget.autoScanRuntimes) {
+      unawaited(_autoScanAndConfigureRuntimes());
+    }
   }
 
   void _initRuntimeSynchronously() {
@@ -62,11 +76,24 @@ class _AsterismAppState extends State<AsterismApp> {
     _ipcServer = widget.ipcServer;
     _dispatcher = widget.dispatcher;
     _acpController = widget.acpController;
+    _workspaceManager = widget.workspaceManager;
+
+    if (_workspaceManager == null && widget.usePersistentStorage) {
+      _ownedWorkspaceManager = WorkspaceManager();
+      _workspaceManager = _ownedWorkspaceManager;
+    }
+
+    final currentSession = _workspaceManager?.currentSession;
+    if (_repository == null && currentSession != null) {
+      _repository = currentSession.repository;
+      _dispatcher ??= currentSession.dispatcher;
+    }
 
     if (_repository == null && _dispatcher == null && _acpController == null) {
       final engine = _createDefaultEngine();
       _ownedEngine = engine;
       final repo = SqliteGraphRepository(engine);
+      _ownedRepository = repo;
       final eventSourcing =
           EventSourcingManager(engine: engine, repository: repo);
       final visualInspector = VisualInspectorService();
@@ -78,7 +105,15 @@ class _AsterismAppState extends State<AsterismApp> {
 
       _repository = repo;
       _dispatcher = dispatcher;
-      _acpController = AcpAgentController(dispatcher: dispatcher);
+      final initialConfig = widget.usePersistentStorage
+          ? AcpCliConfigStore().loadSync()
+          : const AcpCliConfig.builtin();
+      final controller = AcpAgentController(
+        dispatcher: dispatcher,
+        config: initialConfig,
+      );
+      _ownedAcpController = controller;
+      _acpController = controller;
 
       if (widget.enableIpcServer && _ipcServer == null) {
         unawaited(_startBackgroundIpcServer(repo, eventSourcing));
@@ -99,17 +134,71 @@ class _AsterismAppState extends State<AsterismApp> {
     }
 
     if (_acpController == null && _dispatcher != null) {
-      _acpController = AcpAgentController(dispatcher: _dispatcher!);
+      final controller = AcpAgentController(dispatcher: _dispatcher!);
+      _ownedAcpController = controller;
+      _acpController = controller;
+    }
+  }
+
+  Future<void> _autoScanAndConfigureRuntimes() async {
+    final controller = _acpController;
+    if (controller == null) return;
+    try {
+      final scan = await controller.scanRuntimes();
+      if (!mounted) return;
+      final store = AcpCliConfigStore();
+      if (!store.hasSavedConfig) {
+        final best = scan.selectBestDefaultConfig(
+          existingConfig: controller.config,
+        );
+        controller.updateConfig(best);
+      }
+    } catch (_) {}
+  }
+
+  void _handleWorkspaceSessionChanged(ActiveWorkspaceSession session) {
+    final previousOwnedRepo = _ownedRepository;
+    final previousOwnedEngine = _ownedEngine;
+    final previousOwnedController = _ownedAcpController;
+    final preservedConfig =
+        _acpController?.config ?? const AcpCliConfig.builtin();
+
+    _ownedRepository = null;
+    _ownedEngine = null;
+
+    final nextController = AcpAgentController(
+      dispatcher: session.dispatcher,
+      config: preservedConfig,
+    );
+    _ownedAcpController = nextController;
+
+    setState(() {
+      _repository = session.repository;
+      _dispatcher = session.dispatcher;
+      _acpController = nextController;
+    });
+
+    previousOwnedController?.dispose();
+    previousOwnedRepo?.close();
+    previousOwnedEngine?.close();
+
+    if (widget.enableIpcServer) {
+      final oldServer = _ipcServer;
+      _ipcServer = null;
+      if (oldServer != null) {
+        unawaited(oldServer.close());
+      }
+      unawaited(
+        _startBackgroundIpcServer(session.repository, session.eventSourcing),
+      );
     }
   }
 
   SqliteEngine _createDefaultEngine() {
     if (widget.usePersistentStorage) {
       try {
-        final home = Platform.environment['HOME'] ??
-            Platform.environment['USERPROFILE'] ??
-            Directory.systemTemp.path;
-        final dir = Directory('$home${Platform.pathSeparator}.asterism');
+        final dirPath = AsterismPaths.resolveConfigDir();
+        final dir = Directory(dirPath);
         if (!dir.existsSync()) {
           dir.createSync(recursive: true);
         }
@@ -144,9 +233,20 @@ class _AsterismAppState extends State<AsterismApp> {
 
   @override
   void dispose() {
-    _acpController?.dispose();
+    if (_ownedAcpController != null) {
+      _ownedAcpController?.dispose();
+    } else {
+      _acpController?.dispose();
+    }
     _ipcServer?.close();
-    _repository?.close();
+    if (_ownedWorkspaceManager != null) {
+      unawaited(_ownedWorkspaceManager!.dispose());
+    }
+    if (_ownedRepository != null) {
+      _ownedRepository?.close();
+    } else if (_workspaceManager?.currentSession == null) {
+      _repository?.close();
+    }
     _ownedEngine?.close();
     _selectionController.dispose();
     super.dispose();
@@ -160,31 +260,16 @@ class _AsterismAppState extends State<AsterismApp> {
       title: 'Asterism',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: const Color(0xFFF7F8FA),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2E5BFF),
-          brightness: Brightness.light,
-        ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0F1115),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2E5BFF),
-          brightness: Brightness.dark,
-          surface: const Color(0xFF14171D),
-        ),
-      ),
+      theme: AsterismTokens.buildTheme(Brightness.light),
+      darkTheme: AsterismTokens.buildTheme(Brightness.dark),
       home: WorkspaceSelectionScope(
         notifier: outerSelection ?? _selectionController,
         child: ShellScaffold(
           repository: _repository,
           dispatcher: _dispatcher,
           acpController: _acpController,
+          workspaceManager: _workspaceManager,
+          onWorkspaceSessionChanged: _handleWorkspaceSessionChanged,
         ),
       ),
     );

@@ -4,8 +4,12 @@ import 'dart:convert';
 import 'package:cli_protocol/cli_protocol.dart';
 import '../ipc/ipc_command_dispatcher.dart';
 import 'acp_cli_config.dart';
+import 'acp_credentials_store.dart';
 import 'acp_models.dart';
+import 'acp_runtime_scanner.dart';
+import 'byok_http_acp_transport.dart';
 import 'cli_subprocess_acp_transport.dart';
+import 'ollama_acp_transport.dart';
 import 'system_prompt.dart';
 
 /// Contrato de transporte para geração de turnos de raciocínio do agente.
@@ -569,31 +573,64 @@ class AcpAgentController {
   final IpcCommandDispatcher dispatcher;
   final String systemPrompt;
   final AcpTransport? _injectedTransport;
+  final AcpCredentialsStore? _credentialsStore;
 
   AcpCliConfig _config;
   late AcpTransport _transport;
+  AcpRuntimeScanResult? _lastScanResult;
+  String? _streamingStatus;
 
   final List<AcpMessage> _messages = [];
   final StreamController<List<AcpMessage>> _messagesController =
       StreamController<List<AcpMessage>>.broadcast();
   final StreamController<AcpCliConfig> _configController =
       StreamController<AcpCliConfig>.broadcast();
+  final StreamController<String?> _streamingStatusController =
+      StreamController<String?>.broadcast();
 
   AcpAgentController({
     required this.dispatcher,
     AcpTransport? transport,
     String? systemPrompt,
     AcpCliConfig? config,
+    AcpCredentialsStore? credentialsStore,
   })  : _injectedTransport = transport,
+        _credentialsStore = credentialsStore,
         _config = config ?? const AcpCliConfig.builtin(),
         systemPrompt =
             systemPrompt ?? AsterismSystemPrompt.defaultSystemPrompt {
-    if (transport != null) {
-      _transport = transport;
-    } else if (_config.preset != AcpCliPreset.builtinOntological) {
-      _transport = CliSubprocessAcpTransport(config: _config);
-    } else {
-      _transport = OntologicalAcpTransport();
+    _transport = _resolveTransport(_config);
+  }
+
+  AcpTransport _resolveTransport(AcpCliConfig cfg) {
+    if (_injectedTransport != null) {
+      return _injectedTransport!;
+    }
+    switch (cfg.preset) {
+      case AcpCliPreset.ollamaLocal:
+        return OllamaAcpTransport(
+          config: cfg,
+          onStreamProgress: _handleStreamProgress,
+        );
+      case AcpCliPreset.byokApi:
+        return ByokHttpAcpTransport(
+          config: cfg,
+          credentialsStore: _credentialsStore,
+        );
+      case AcpCliPreset.geminiCli:
+      case AcpCliPreset.claudeCode:
+      case AcpCliPreset.codexCli:
+      case AcpCliPreset.customCli:
+        return CliSubprocessAcpTransport(config: cfg);
+      case AcpCliPreset.builtinOntological:
+        return OntologicalAcpTransport();
+    }
+  }
+
+  void _handleStreamProgress(String statusOrChunk) {
+    _streamingStatus = statusOrChunk;
+    if (!_streamingStatusController.isClosed) {
+      _streamingStatusController.add(_streamingStatus);
     }
   }
 
@@ -603,19 +640,40 @@ class AcpAgentController {
   /// Configuração atual de ACP CLI / Modelo / Nível de Raciocínio.
   AcpCliConfig get config => _config;
 
+  /// Último resultado de escaneamento de runtimes locais no computador.
+  AcpRuntimeScanResult? get lastScanResult => _lastScanResult;
+
+  /// Status ou texto parcial durante o streaming ativo do modelo (ex.: Ollama).
+  String? get streamingStatus => _streamingStatus;
+
+  /// Stream reativa emitida quando [streamingStatus] muda.
+  Stream<String?> get streamingStatusStream =>
+      _streamingStatusController.stream;
+
   /// Stream reativa emitida sempre que [config] for atualizado.
   Stream<AcpCliConfig> get configStream => _configController.stream;
+
+  /// Escaneia runtimes instalados na máquina (Ollama, CLIs no PATH, chaves BYOK).
+  Future<AcpRuntimeScanResult> scanRuntimes({
+    AcpRuntimeScanner? scanner,
+    Map<String, String>? environment,
+  }) async {
+    final effectiveScanner = scanner ??
+        AcpRuntimeScanner(
+          credentialsStore: _credentialsStore,
+        );
+    final result = await effectiveScanner.scan(
+      environment: environment,
+      ollamaEndpoint: _config.ollamaEndpoint,
+    );
+    _lastScanResult = result;
+    return result;
+  }
 
   /// Atualiza a configuração ativa do ACP CLI e ajusta o transporte correspondente.
   void updateConfig(AcpCliConfig newConfig) {
     _config = newConfig;
-    if (newConfig.preset != AcpCliPreset.builtinOntological) {
-      _transport = CliSubprocessAcpTransport(config: newConfig);
-    } else if (_injectedTransport != null) {
-      _transport = _injectedTransport!;
-    } else {
-      _transport = OntologicalAcpTransport();
-    }
+    _transport = _resolveTransport(newConfig);
     if (!_configController.isClosed) {
       _configController.add(_config);
     }
@@ -639,12 +697,16 @@ class AcpAgentController {
     _messages.add(userMsg);
     _messagesController.add(List.unmodifiable(_messages));
 
-    // 1. Gera o plano de turno via transporte ontológico ou CLI externa
+    // 1. Gera o plano de turno via transporte ontológico, Ollama, BYOK ou CLI externa
     final turnResponse = await _transport.generateTurn(
       userPrompt: prompt,
       history: _messages,
       systemPrompt: systemPrompt,
     );
+    _streamingStatus = null;
+    if (!_streamingStatusController.isClosed) {
+      _streamingStatusController.add(null);
+    }
 
     final executedToolCalls = <AcpToolCallRecord>[];
     bool hasViewMutation = false;
@@ -722,5 +784,6 @@ class AcpAgentController {
   void dispose() {
     _messagesController.close();
     _configController.close();
+    _streamingStatusController.close();
   }
 }
