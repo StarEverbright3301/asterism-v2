@@ -69,6 +69,12 @@ abstract class GraphRepository {
   /// Stream reativa que emite a vista ativa imediatamente e a cada alteração de vista ativa.
   Stream<ViewDefinition?> watchActiveView();
 
+  /// Retorna a contagem total de nós no banco de dados.
+  Future<int> countNodes();
+
+  /// Executa checkpoint TRUNCATE do WAL e compacta o banco via VACUUM.
+  Future<void> compactDatabase();
+
   /// Encerra as streams e fecha a conexão com o banco de dados.
   void close();
 }
@@ -77,6 +83,7 @@ abstract class GraphRepository {
 class SqliteGraphRepository implements GraphRepository {
   final SqliteEngine _engine;
   final bool _ownsEngine;
+  bool _isCompacting = false;
 
   /// Retorna a instância do [SqliteEngine] subjacente.
   SqliteEngine get engine => _engine;
@@ -470,14 +477,14 @@ class SqliteGraphRepository implements GraphRepository {
     StreamSubscription<void>? sub;
 
     Future<void> emitCurrent() async {
-      if (controller.isClosed) return;
+      if (controller.isClosed || _isCompacting) return;
       try {
         final nodes = await queryNodes(schemaId: schemaId, tag: tag);
-        if (!controller.isClosed) {
+        if (!controller.isClosed && !_isCompacting) {
           controller.add(nodes);
         }
       } catch (e, st) {
-        if (!controller.isClosed) {
+        if (!controller.isClosed && !_isCompacting) {
           controller.addError(e, st);
         }
       }
@@ -502,14 +509,14 @@ class SqliteGraphRepository implements GraphRepository {
     StreamSubscription<void>? sub;
 
     Future<void> emitCurrent() async {
-      if (controller.isClosed) return;
+      if (controller.isClosed || _isCompacting) return;
       try {
         final view = await getActiveView();
-        if (!controller.isClosed) {
+        if (!controller.isClosed && !_isCompacting) {
           controller.add(view);
         }
       } catch (e, st) {
-        if (!controller.isClosed) {
+        if (!controller.isClosed && !_isCompacting) {
           controller.addError(e, st);
         }
       }
@@ -526,6 +533,29 @@ class SqliteGraphRepository implements GraphRepository {
     );
 
     return controller.stream;
+  }
+
+  @override
+  Future<int> countNodes() async {
+    final rows = _engine.db.select('SELECT COUNT(*) AS cnt FROM nodes;');
+    if (rows.isEmpty) return 0;
+    return (rows.first['cnt'] as num?)?.toInt() ?? 0;
+  }
+
+  @override
+  Future<void> compactDatabase() async {
+    _isCompacting = true;
+    try {
+      _engine.compactDatabase();
+    } finally {
+      _isCompacting = false;
+    }
+    if (!_nodeEventController.isClosed) {
+      _nodeEventController.add(null);
+    }
+    if (!_activeViewEventController.isClosed) {
+      _activeViewEventController.add(null);
+    }
   }
 
   // ==========================================
@@ -577,12 +607,19 @@ class SqliteGraphRepository implements GraphRepository {
     });
   }
 
+  /// Fecha os controladores de stream e realiza checkpoint/fechamento explícito do engine.
+  void closeWithEngineCheckpoint() {
+    _nodeEventController.close();
+    _activeViewEventController.close();
+    _engine.checkpointAndClose();
+  }
+
   @override
   void close() {
     _nodeEventController.close();
     _activeViewEventController.close();
     if (_ownsEngine) {
-      _engine.close();
+      _engine.checkpointAndClose();
     }
   }
 }

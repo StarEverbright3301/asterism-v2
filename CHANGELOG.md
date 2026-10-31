@@ -6,6 +6,39 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.7.0+7] - 2026-10-31 — Milestone 6: Scanner de Runtime Local, Persistência `.asterism.db` em WAL & Welcome Hub (#21)
+
+Sétimo release do Asterism 2.0, introduzindo descoberta automática de runtimes de IA no PC (`AcpRuntimeScanner`), transportes nativos para Ollama local (`OllamaAcpTransport` com JSON Schema estruturado e streaming NDJSON) e provedores BYOK HTTP (`ByokHttpAcpTransport` com armazenamento isolado em `credentials.json`), gerenciador de sessões multi-mundo com persistência real em arquivos `.asterism.db` em modo SQLite WAL (`WorkspaceManager`) e tela inicial de boas-vindas (`WelcomeHubView`) fiel aos tokens visuais OKLCH do molde (`AsterismTokens`).
+
+#### Adicionado
+- **Fatia 6.1 — Scanner de Runtimes no PC, Transportes Ollama/BYOK & Resolução Nativa Windows (`packages/core_engine/lib/acp/` — #21):**
+  - Utilitário `AsterismPaths` com resolução determinística de diretório de configuração priorizando `%USERPROFILE%`, `%APPDATA%` e `$HOME` sem depender apenas de variáveis POSIX no Windows.
+  - Resolução de executáveis no `PATH` via `PATHEXT` (`.exe`, `.cmd`, `.bat`, `.ps1`) em Dart puro (`AcpCliConfigStore.resolveExecutablePath`) e invocação de processos com `runInShell: false` no `CliSubprocessAcpTransport`, eliminando janelas piscando (*CMD flash*) no Windows.
+  - Cofre local `AcpCredentialsStore` (`~/.asterism/credentials.json`) isolado de `acp_config.json`, com mascaramento seguro de chaves (`AcpCredentials.maskKey`) e fallback transparente para variáveis de ambiente (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`).
+  - Serviço `AcpRuntimeScanner` capaz de inspecionar o PC em busca de modelos ativos no daemon local do Ollama (`GET http://127.0.0.1:11434/api/tags`), binários CLI no `PATH` (`gemini`, `claude`, `codex`, `ollama`) e chaves BYOK, selecionando automaticamente a melhor configuração disponível (`selectBestDefaultConfig`).
+  - Transporte `OllamaAcpTransport` com suporte a *Structured Outputs* via JSON Schema no campo `format`, streaming assíncrono em NDJSON (`utf8.decoder.bind(response).transform(const LineSplitter())`) sem bloqueio de UI, telemetria de carregamento de modelo na VRAM e fallback seguro para extração de blocos JSON.
+  - Transporte `ByokHttpAcpTransport` comunicando diretamente via HTTPS com as APIs REST do Google Gemini (`generateContent`), OpenAI (`v1/chat/completions`) e Anthropic (`v1/messages`), integrado ao roteamento automático de transportes no `AcpAgentController` e ao botão **"Auto-Detectar no PC"** no `AcpSettingsDialog`.
+- **Fatia 6.2 — Persistência `.asterism.db` em Modo SQLite WAL, Hot-Swap Seguro & Starter Presets (`packages/core_engine/lib/workspace/workspace_manager.dart` — #21):**
+  - Ativação nativa de `PRAGMA journal_mode = WAL;`, `PRAGMA synchronous = NORMAL;` e `PRAGMA busy_timeout = 5000;` em bancos SQLite baseados em arquivo (`SqliteEngine.fromFile`).
+  - Método `compactDatabase()` no `SqliteGraphRepository` executando `PRAGMA wal_checkpoint(TRUNCATE);` seguido de `VACUUM;` fora de blocos transacionais abertos para evitar `SQLITE_BUSY` durante streams `watchNodes` ativas.
+  - `WorkspaceManager` gerenciando o ciclo de vida completo de arquivos `.asterism.db`, histórico persistente de mundos recentes (`~/.asterism/recent_workspaces.json` com contagem de nós, tamanho formatado e tempo relativo), exportação/importação integral do grafo em JSON e protocolo estrito de *Hot-Swap* no Windows (`PRAGMA wal_checkpoint(TRUNCATE)` + fechamento de streams + `engine.close()` antes de abrir novo mundo, prevenindo *file locks* do SO).
+  - 4 *Starter Presets* pré-populados com os 4 átomos (`schemas`, `nodes` com tags `folder:*`, `edges` e `ViewDefinition` dividida `graph_canvas` + `rich_buffer`): **Escritor de Fantasia** (*Crônicas de Vhal*), **Mestre de RPG** (*Campanha de Valdoria*), **Pesquisador de Lore** (*Arquivo de Kyralin*) e **Sistema de Magia** (*Sistema de Magia Runa*).
+- **Fatia 6.3 — Design System `AsterismTokens` & Tela Inicial `WelcomeHubView` (`apps/desktop_app/lib/` — #21):**
+  - Tokens de tema `AsterismTokens` (`apps/desktop_app/lib/theme/asterism_tokens.dart`) traduzindo a paleta *Warm Paper / Ink* (Light) e *Deep Warm Charcoal* (Dark) com acento âmbar/ouro (`#D99B26` / `#B87D14`) e cores semânticas de pastas e badges.
+  - Tela inicial `WelcomeHubView` (`apps/desktop_app/lib/ui/welcome/welcome_hub_view.dart`) projetada automaticamente no *Zero-State* do `WorkspaceCanvas` quando nenhuma view ativa está montada, apresentando cabeçalho com badge de versão `v0.7 · local-first`, coluna de ações primárias (**Novo mundo em branco**, **Abrir workspace local (.asterism.db)**, **Importar JSON / Markdown**) + grade 2x2 de *Starter Presets*, coluna de mundos **RECENTES** com metadados reais e rodapé de status do runtime ACP detectado.
+  - Reconexão reativa em tempo real no `AsterismApp` (`ListenableBuilder` acoplado ao `WorkspaceManager`), permitindo alternar entre mundos `.asterism.db` sem reiniciar o aplicativo.
+
+#### Testes e Qualidade
+- Suíte completa de testes expandida para **130 testes automatizados** com 100% de aprovação nos 4 pacotes do monorepo:
+  - `packages/cli_protocol`: 16/16 testes unitários.
+  - `packages/core_engine`: 64/64 testes (incluindo `acp_runtime_scanner_and_transports_test.dart` e `workspace_manager_test.dart` validando hot-swap sem *file lock* no Windows, `compactDatabase` com `VACUUM`, exportação/importação JSON e os 4 Starter Presets).
+  - `tools/asterism_cli`: 8/8 testes E2E.
+  - `apps/desktop_app`: 42/42 testes (incluindo `welcome_hub_view_test.dart` cobrindo temas Dark/Light, criação de mundo via Starter Preset e em branco, abertura de recentes e auto-detecção de runtime no `AcpSettingsDialog`).
+- Análise estática limpa com 0 avisos e 0 erros no `dart analyze .`.
+- Formatação de código 100% aderente às diretrizes oficiais com `dart format`.
+
+---
+
 ## [0.6.0+6] - 2026-10-24 — Inicialização do Runtime ACP, Config ACP CLI & Barra Rica do Composer (#19)
 
 Sexto release do Asterism 2.0, inicializando o runtime ACP completo diretamente no `AsterismApp`, introduzindo o gerenciamento persistente de provedores externos de IA via CLI (`~/.asterism/acp_config.json`) com transporte por subprocesso (`CliSubprocessAcpTransport`), e expandindo o `ChatDrawer` com uma barra rica de composer para importação de contexto, menções a nós, skills ontológicas, busca rápida no grafo e seletores dinâmicos de modelo e nível de raciocínio.

@@ -3,49 +3,107 @@ import 'dart:io';
 
 import 'package:meta/meta.dart';
 
-/// Presets suportados de ferramentas ACP CLI externas e motor ontológico nativo.
+/// Utilitário compartilhado de resolução de caminhos locais do Asterism 2.0.
+class AsterismPaths {
+  const AsterismPaths._();
+
+  /// Resolve o diretório base de configuração (`<base>/.asterism`).
+  ///
+  /// No Windows (ou quando `USERPROFILE`/`APPDATA` estão presentes sem `HOME` explícito),
+  /// prioriza `USERPROFILE`, depois `APPDATA`, depois `HOME` e por fim `Directory.systemTemp.path`.
+  static String resolveConfigDir({
+    Map<String, String>? environment,
+    bool? isWindowsOverride,
+  }) {
+    final env = environment ?? Platform.environment;
+    final isWin = isWindowsOverride ?? Platform.isWindows;
+
+    String? base;
+    if (isWin) {
+      base = _nonEmpty(env['USERPROFILE']) ??
+          _nonEmpty(env['APPDATA']) ??
+          _nonEmpty(env['HOME']);
+    } else {
+      base = _nonEmpty(env['HOME']) ??
+          _nonEmpty(env['USERPROFILE']) ??
+          _nonEmpty(env['APPDATA']);
+    }
+
+    base ??= Directory.systemTemp.path;
+    return '$base${Platform.pathSeparator}.asterism';
+  }
+
+  static String? _nonEmpty(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+}
+
+/// Presets suportados de ferramentas ACP CLI externas, Ollama local, BYOK HTTP e motor ontológico nativo.
 enum AcpCliPreset {
+  ollamaLocal(
+    label: 'Ollama Local',
+    defaultExecutable: 'ollama',
+    defaultArgs: [],
+    defaultModels: ['llama3', 'qwen2.5-coder', 'deepseek-r1'],
+    badge: 'OLLAMA',
+  ),
   geminiCli(
     label: 'Gemini CLI',
     defaultExecutable: 'gemini',
     defaultArgs: ['-p'],
     defaultModels: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+    badge: 'GEMINI',
   ),
   claudeCode(
     label: 'Claude Code',
     defaultExecutable: 'claude',
     defaultArgs: ['-p'],
     defaultModels: ['claude-3-7-sonnet', 'claude-opus-4'],
+    badge: 'CLAUDE',
   ),
   codexCli(
     label: 'Codex CLI',
     defaultExecutable: 'codex',
     defaultArgs: ['--quiet'],
     defaultModels: ['o3-mini', 'gpt-4.1'],
+    badge: 'CODEX',
   ),
   customCli(
     label: 'Custom ACP CLI',
     defaultExecutable: 'custom-acp',
     defaultArgs: [],
     defaultModels: ['default'],
+    badge: 'CLI',
+  ),
+  byokApi(
+    label: 'Modelos BYOK (API)',
+    defaultExecutable: 'byok-http',
+    defaultArgs: [],
+    defaultModels: ['gemini-2.5-flash', 'gpt-4o-mini', 'claude-3-7-sonnet'],
+    badge: 'BYOK',
   ),
   builtinOntological(
     label: 'Motor Ontológico Local',
     defaultExecutable: 'builtin',
     defaultArgs: [],
     defaultModels: ['ontological-v2', 'ontological-fast'],
+    badge: 'LOCAL',
   );
 
   final String label;
   final String defaultExecutable;
   final List<String> defaultArgs;
   final List<String> defaultModels;
+  final String badge;
 
   const AcpCliPreset({
     required this.label,
     required this.defaultExecutable,
     required this.defaultArgs,
     required this.defaultModels,
+    required this.badge,
   });
 }
 
@@ -60,7 +118,7 @@ enum AcpReasoningLevel {
   const AcpReasoningLevel(this.label);
 }
 
-/// Configuração imutável de execução do transporte ACP CLI.
+/// Configuração imutável de execução do transporte ACP CLI e preferências de workspace.
 @immutable
 class AcpCliConfig {
   final AcpCliPreset preset;
@@ -71,6 +129,11 @@ class AcpCliConfig {
   final bool passPromptViaStdin;
   final String? asterismCliPath;
   final String? workingDirectory;
+  final String ollamaEndpoint;
+  final bool confirmBeforeSave;
+  final bool groupNodesByFolder;
+  final bool dockedWindowsInBar;
+  final bool reopenLayoutOnStart;
 
   const AcpCliConfig({
     this.preset = AcpCliPreset.builtinOntological,
@@ -81,6 +144,11 @@ class AcpCliConfig {
     this.passPromptViaStdin = false,
     this.asterismCliPath,
     this.workingDirectory,
+    this.ollamaEndpoint = 'http://127.0.0.1:11434',
+    this.confirmBeforeSave = false,
+    this.groupNodesByFolder = true,
+    this.dockedWindowsInBar = true,
+    this.reopenLayoutOnStart = true,
   });
 
   /// Configuração padrão utilizando o Motor Ontológico Local.
@@ -92,7 +160,12 @@ class AcpCliConfig {
         reasoningLevel = AcpReasoningLevel.high,
         passPromptViaStdin = false,
         asterismCliPath = null,
-        workingDirectory = null;
+        workingDirectory = null,
+        ollamaEndpoint = 'http://127.0.0.1:11434',
+        confirmBeforeSave = false,
+        groupNodesByFolder = true,
+        dockedWindowsInBar = true,
+        reopenLayoutOnStart = true;
 
   /// Constrói a configuração padrão para um determinado [preset].
   factory AcpCliConfig.forPreset(
@@ -100,6 +173,7 @@ class AcpCliConfig {
     AcpReasoningLevel reasoningLevel = AcpReasoningLevel.high,
     String? asterismCliPath,
     String? workingDirectory,
+    String ollamaEndpoint = 'http://127.0.0.1:11434',
   }) {
     return AcpCliConfig(
       preset: preset,
@@ -110,6 +184,7 @@ class AcpCliConfig {
       passPromptViaStdin: false,
       asterismCliPath: asterismCliPath,
       workingDirectory: workingDirectory,
+      ollamaEndpoint: ollamaEndpoint,
     );
   }
 
@@ -131,6 +206,11 @@ class AcpCliConfig {
     bool? passPromptViaStdin,
     String? asterismCliPath,
     String? workingDirectory,
+    String? ollamaEndpoint,
+    bool? confirmBeforeSave,
+    bool? groupNodesByFolder,
+    bool? dockedWindowsInBar,
+    bool? reopenLayoutOnStart,
   }) {
     return AcpCliConfig(
       preset: preset ?? this.preset,
@@ -143,6 +223,11 @@ class AcpCliConfig {
       passPromptViaStdin: passPromptViaStdin ?? this.passPromptViaStdin,
       asterismCliPath: asterismCliPath ?? this.asterismCliPath,
       workingDirectory: workingDirectory ?? this.workingDirectory,
+      ollamaEndpoint: ollamaEndpoint ?? this.ollamaEndpoint,
+      confirmBeforeSave: confirmBeforeSave ?? this.confirmBeforeSave,
+      groupNodesByFolder: groupNodesByFolder ?? this.groupNodesByFolder,
+      dockedWindowsInBar: dockedWindowsInBar ?? this.dockedWindowsInBar,
+      reopenLayoutOnStart: reopenLayoutOnStart ?? this.reopenLayoutOnStart,
     );
   }
 
@@ -155,6 +240,11 @@ class AcpCliConfig {
         'pass_prompt_via_stdin': passPromptViaStdin,
         if (asterismCliPath != null) 'asterism_cli_path': asterismCliPath,
         if (workingDirectory != null) 'working_directory': workingDirectory,
+        'ollama_endpoint': ollamaEndpoint,
+        'confirm_before_save': confirmBeforeSave,
+        'group_nodes_by_folder': groupNodesByFolder,
+        'docked_windows_in_bar': dockedWindowsInBar,
+        'reopen_layout_on_start': reopenLayoutOnStart,
       };
 
   factory AcpCliConfig.fromJson(Map<String, dynamic> json) {
@@ -181,6 +271,12 @@ class AcpCliConfig {
       passPromptViaStdin: (json['pass_prompt_via_stdin'] as bool?) ?? false,
       asterismCliPath: json['asterism_cli_path'] as String?,
       workingDirectory: json['working_directory'] as String?,
+      ollamaEndpoint:
+          (json['ollama_endpoint'] as String?) ?? 'http://127.0.0.1:11434',
+      confirmBeforeSave: (json['confirm_before_save'] as bool?) ?? false,
+      groupNodesByFolder: (json['group_nodes_by_folder'] as bool?) ?? true,
+      dockedWindowsInBar: (json['docked_windows_in_bar'] as bool?) ?? true,
+      reopenLayoutOnStart: (json['reopen_layout_on_start'] as bool?) ?? true,
     );
   }
 
@@ -195,6 +291,11 @@ class AcpCliConfig {
         passPromptViaStdin != other.passPromptViaStdin ||
         asterismCliPath != other.asterismCliPath ||
         workingDirectory != other.workingDirectory ||
+        ollamaEndpoint != other.ollamaEndpoint ||
+        confirmBeforeSave != other.confirmBeforeSave ||
+        groupNodesByFolder != other.groupNodesByFolder ||
+        dockedWindowsInBar != other.dockedWindowsInBar ||
+        reopenLayoutOnStart != other.reopenLayoutOnStart ||
         arguments.length != other.arguments.length) {
       return false;
     }
@@ -214,6 +315,11 @@ class AcpCliConfig {
         passPromptViaStdin,
         asterismCliPath,
         workingDirectory,
+        ollamaEndpoint,
+        confirmBeforeSave,
+        groupNodesByFolder,
+        dockedWindowsInBar,
+        reopenLayoutOnStart,
       );
 }
 
@@ -289,15 +395,18 @@ class AcpSkillDefinition {
 class AcpCliConfigStore {
   final String configFilePath;
 
-  AcpCliConfigStore({String? configFilePath})
-      : configFilePath = configFilePath ?? _defaultConfigFilePath();
+  AcpCliConfigStore({
+    String? configFilePath,
+    Map<String, String>? environment,
+  }) : configFilePath = configFilePath ?? _defaultConfigFilePath(environment);
 
-  static String _defaultConfigFilePath() {
-    final home = Platform.environment['HOME'] ??
-        Platform.environment['USERPROFILE'] ??
-        Directory.systemTemp.path;
-    return '$home${Platform.pathSeparator}.asterism${Platform.pathSeparator}acp_config.json';
+  static String _defaultConfigFilePath([Map<String, String>? environment]) {
+    final configDir = AsterismPaths.resolveConfigDir(environment: environment);
+    return '$configDir${Platform.pathSeparator}acp_config.json';
   }
+
+  /// Verifica se existe um arquivo `acp_config.json` salvo no disco.
+  bool get hasSavedConfig => File(configFilePath).existsSync();
 
   /// Salva a configuração em disco de forma síncrona.
   void saveSync(AcpCliConfig config) {
@@ -338,21 +447,22 @@ class AcpCliConfigStore {
     return loadSync();
   }
 
-  /// Verifica de forma 100% síncrona se [executable] está disponível no sistema ou no `PATH`.
-  static bool checkExecutableAvailable(
+  /// Resolve o caminho absoluto completo de [executable] no sistema ou no `PATH` de forma 100% síncrona
+  /// (sem invocar `where.exe` nem `cmd.exe`), evitando flash de janelas no Windows.
+  static String? resolveExecutablePath(
     String executable, {
     Map<String, String>? environment,
   }) {
     final trimmed = executable.trim();
-    if (trimmed.isEmpty) return false;
-    if (trimmed == 'builtin') return true;
+    if (trimmed.isEmpty) return null;
+    if (trimmed == 'builtin' || trimmed == 'byok-http') return trimmed;
 
     final directFile = File(trimmed);
-    if (directFile.existsSync()) return true;
+    if (directFile.existsSync()) return directFile.path;
 
     final env = environment ?? Platform.environment;
     final pathRaw = env['PATH'] ?? env['Path'] ?? env['path'] ?? '';
-    if (pathRaw.isEmpty) return false;
+    if (pathRaw.isEmpty) return null;
 
     final separator = Platform.isWindows ? ';' : ':';
     final directories = pathRaw
@@ -363,28 +473,44 @@ class AcpCliConfigStore {
     final candidates = <String>[trimmed];
     if (Platform.isWindows) {
       final lower = trimmed.toLowerCase();
-      if (!lower.endsWith('.exe') &&
-          !lower.endsWith('.cmd') &&
-          !lower.endsWith('.bat') &&
-          !lower.endsWith('.ps1')) {
-        candidates.addAll([
-          '$trimmed.exe',
-          '$trimmed.cmd',
-          '$trimmed.bat',
-          '$trimmed.ps1',
-        ]);
+      final pathExtRaw =
+          env['PATHEXT'] ?? env['PathExt'] ?? '.EXE;.CMD;.BAT;.PS1';
+      final exts = pathExtRaw
+          .split(';')
+          .map((e) => e.trim().toLowerCase())
+          .where((e) => e.startsWith('.'))
+          .toList();
+      for (final defaultExt in const ['.exe', '.cmd', '.bat', '.ps1']) {
+        if (!exts.contains(defaultExt)) {
+          exts.add(defaultExt);
+        }
+      }
+      final hasKnownExt = exts.any((ext) => lower.endsWith(ext));
+      if (!hasKnownExt) {
+        for (final ext in exts) {
+          candidates.add('$trimmed$ext');
+        }
       }
     }
 
     for (final dir in directories) {
       for (final candidate in candidates) {
         final fullPath = '$dir${Platform.pathSeparator}$candidate';
-        if (File(fullPath).existsSync()) {
-          return true;
+        final file = File(fullPath);
+        if (file.existsSync()) {
+          return file.path;
         }
       }
     }
 
-    return false;
+    return null;
+  }
+
+  /// Verifica de forma 100% síncrona se [executable] está disponível no sistema ou no `PATH`.
+  static bool checkExecutableAvailable(
+    String executable, {
+    Map<String, String>? environment,
+  }) {
+    return resolveExecutablePath(executable, environment: environment) != null;
   }
 }

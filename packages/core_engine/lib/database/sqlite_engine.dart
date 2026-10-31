@@ -21,7 +21,10 @@ class SqliteEngine {
   /// Inicializa uma instância persistente apontando para o arquivo no sistema operacional.
   factory SqliteEngine.openFile(String path) {
     final db = sqlite3.open(path);
-    return SqliteEngine(db);
+    final engine = SqliteEngine(db);
+    engine.db.execute('PRAGMA journal_mode = WAL;');
+    engine.db.execute('PRAGMA synchronous = NORMAL;');
+    return engine;
   }
 
   /// Retorna a instância ativa do banco de dados SQLite.
@@ -96,6 +99,22 @@ CREATE TABLE IF NOT EXISTS events_log (
       _db.execute('ROLLBACK;');
       rethrow;
     }
+  }
+
+  /// Executa checkpoint TRUNCATE do WAL e descompacta páginas livres via VACUUM.
+  void compactDatabase() {
+    try {
+      _db.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch (_) {}
+    _db.execute('VACUUM;');
+  }
+
+  /// Drena e trunca os arquivos WAL/SHM antes de fechar a conexão SQLite.
+  void checkpointAndClose() {
+    try {
+      _db.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch (_) {}
+    close();
   }
 
   /// Libera e fecha a conexão com o banco SQLite.
