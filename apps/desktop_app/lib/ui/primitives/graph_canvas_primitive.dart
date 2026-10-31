@@ -360,20 +360,71 @@ class _GraphCanvasPrimitiveState extends State<GraphCanvasPrimitive> {
     widget.onNodeSelected?.call(nodeId);
   }
 
+  NodeEntity? _findSelectedNode(String? effectiveSelectedId) {
+    if (effectiveSelectedId == null) return null;
+    for (final n in _graphNodes) {
+      if (n.id == effectiveSelectedId) return n;
+    }
+    return null;
+  }
+
+  Future<void> _handleQuickConnectFromPreview(NodeEntity sourceNode) async {
+    final repo = widget.repository;
+    if (repo == null) return;
+    final candidates = _graphNodes.where((n) => n.id != sourceNode.id).toList();
+    if (candidates.isEmpty) return;
+
+    final target = await showDialog<NodeEntity>(
+      context: context,
+      builder: (ctx) {
+        return SimpleDialog(
+          title: Text(
+            'Conectar "${sourceNode.label}" a:',
+            style: const TextStyle(fontSize: 14.0, fontWeight: FontWeight.w600),
+          ),
+          children: candidates.map((c) {
+            return SimpleDialogOption(
+              key: Key('graph_connect_target_${c.id}'),
+              onPressed: () => Navigator.of(ctx).pop(c),
+              child: Text('${c.label} (${c.id})'),
+            );
+          }).toList(),
+        );
+      },
+    );
+
+    if (target == null) return;
+    await repo.linkEdge(
+      EdgeEntity(
+        id: 'edge_${sourceNode.id}_${target.id}_${DateTime.now().millisecondsSinceEpoch % 10000}',
+        sourceId: sourceNode.id,
+        targetId: target.id,
+        relation: 'relacionado_a',
+        createdAt: DateTime.now(),
+      ),
+    );
+    await _loadGraph();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final bgColor = isDark ? const Color(0xFF10131A) : const Color(0xFFF8FAFC);
+    final bgColor = isDark ? const Color(0xFF09090B) : const Color(0xFFF8FAFC);
     final borderColor =
-        isDark ? const Color(0xFF282D37) : const Color(0xFFE2E8F0);
+        isDark ? const Color(0xFF27272A) : const Color(0xFFE2E8F0);
     final cardBgColor =
-        isDark ? const Color(0xFF181C26) : const Color(0xFFFFFFFF);
+        isDark ? const Color(0xFF18181B) : const Color(0xFFFFFFFF);
     final textColor =
-        isDark ? const Color(0xFFE5E7EB) : const Color(0xFF1E293B);
+        isDark ? const Color(0xFFFAFAFA) : const Color(0xFF1E293B);
     final edgeColor =
-        isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+        isDark ? const Color(0xFF8B5CF6) : const Color(0xFF7C3AED);
+
+    final scopeSelectedId =
+        WorkspaceSelectionScope.maybeOf(context)?.selectedNodeId;
+    final effectiveSelectedId = _selectedNodeId ?? scopeSelectedId;
+    final selectedNode = _findSelectedNode(effectiveSelectedId);
 
     return Container(
       decoration: BoxDecoration(
@@ -382,47 +433,203 @@ class _GraphCanvasPrimitiveState extends State<GraphCanvasPrimitive> {
         border: Border.all(color: borderColor, width: 1.0),
       ),
       clipBehavior: Clip.hardEdge,
-      child: InteractiveViewer(
-        key: const Key('graph_canvas_viewer'),
-        constrained: false,
-        minScale: 0.25,
-        maxScale: 3.5,
-        boundaryMargin: const EdgeInsets.all(200.0),
-        child: SizedBox(
-          width: _canvasSize.width,
-          height: _canvasSize.height,
-          child: Stack(
-            clipBehavior: Clip.none,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: InteractiveViewer(
+              key: const Key('graph_canvas_viewer'),
+              constrained: false,
+              minScale: 0.25,
+              maxScale: 3.5,
+              boundaryMargin: const EdgeInsets.all(200.0),
+              child: SizedBox(
+                width: _canvasSize.width,
+                height: _canvasSize.height,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Camada de arestas vetorizadas em lote
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          key: const Key('graph_edges_custom_paint'),
+                          painter: _GraphEdgesPainter(
+                            edges: _graphEdges,
+                            nodePositions: _nodePositions,
+                            edgeColor: edgeColor,
+                            labelColor: textColor.withValues(alpha: 0.72),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Camada de cards dos nós
+                    for (final node in _graphNodes)
+                      if (_nodePositions.containsKey(node.id))
+                        _buildNodeCard(
+                          node: node,
+                          center: _nodePositions[node.id]!,
+                          isDark: isDark,
+                          cardBgColor: cardBgColor,
+                          borderColor: borderColor,
+                          textColor: textColor,
+                        ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (selectedNode != null)
+            Positioned(
+              top: 12.0,
+              right: 12.0,
+              child: _buildPreviewCard(
+                node: selectedNode,
+                isDark: isDark,
+                cardBgColor:
+                    isDark ? const Color(0xFF121214) : const Color(0xFFFFFFFF),
+                borderColor: borderColor,
+                textColor: textColor,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPreviewCard({
+    required NodeEntity node,
+    required bool isDark,
+    required Color cardBgColor,
+    required Color borderColor,
+    required Color textColor,
+  }) {
+    final schemaTag =
+        (node.schemaId ?? 'NÓ').replaceAll('_schema', '').toUpperCase();
+    final rawSnippet = node.contentMd
+        .replaceAll(RegExp(r'^#+\s*', multiLine: true), '')
+        .trim();
+    final summary = rawSnippet.isNotEmpty
+        ? rawSnippet
+        : (node.data.isNotEmpty
+            ? node.data.entries.map((e) => '${e.key}: ${e.value}').join(' · ')
+            : 'Sem descrição cadastrada.');
+
+    return Container(
+      key: const Key('graph_node_preview_card'),
+      width: 210.0,
+      padding: const EdgeInsets.all(10.0),
+      decoration: BoxDecoration(
+        color: cardBgColor,
+        borderRadius: BorderRadius.circular(8.0),
+        border: Border.all(color: borderColor, width: 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.1),
+            blurRadius: 10.0,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'PREVIEW · $schemaTag',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.0,
+              fontFamily: 'JetBrains Mono',
+              fontWeight: FontWeight.w600,
+              color: isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9),
+            ),
+          ),
+          const SizedBox(height: 4.0),
+          Text(
+            node.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14.0,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+          ),
+          const SizedBox(height: 4.0),
+          Text(
+            summary,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: textColor.withValues(alpha: 0.68),
+            ),
+          ),
+          const SizedBox(height: 8.0),
+          Row(
             children: [
-              // Camada de arestas vetorizadas em lote
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    key: const Key('graph_edges_custom_paint'),
-                    painter: _GraphEdgesPainter(
-                      edges: _graphEdges,
-                      nodePositions: _nodePositions,
-                      edgeColor: edgeColor,
-                      labelColor: textColor.withValues(alpha: 0.72),
+              Expanded(
+                child: InkWell(
+                  key: const Key('graph_preview_open_button'),
+                  borderRadius: BorderRadius.circular(5.0),
+                  onTap: () {
+                    WorkspaceSelectionScope.readOf(context)
+                        ?.selectNode(node.id);
+                    widget.onNodeSelected?.call(node.id);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF18181B)
+                          : const Color(0xFFF4F4F5),
+                      borderRadius: BorderRadius.circular(5.0),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Text(
+                      'Abrir',
+                      style: TextStyle(
+                        fontSize: 11.0,
+                        fontWeight: FontWeight.w500,
+                        color: textColor,
+                      ),
                     ),
                   ),
                 ),
               ),
-
-              // Camada de cards dos nós
-              for (final node in _graphNodes)
-                if (_nodePositions.containsKey(node.id))
-                  _buildNodeCard(
-                    node: node,
-                    center: _nodePositions[node.id]!,
-                    isDark: isDark,
-                    cardBgColor: cardBgColor,
-                    borderColor: borderColor,
-                    textColor: textColor,
+              const SizedBox(width: 6.0),
+              Expanded(
+                child: InkWell(
+                  key: const Key('graph_preview_connect_button'),
+                  borderRadius: BorderRadius.circular(5.0),
+                  onTap: () => _handleQuickConnectFromPreview(node),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF18181B)
+                          : const Color(0xFFF4F4F5),
+                      borderRadius: BorderRadius.circular(5.0),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Text(
+                      'Conectar',
+                      style: TextStyle(
+                        fontSize: 11.0,
+                        fontWeight: FontWeight.w500,
+                        color: textColor,
+                      ),
+                    ),
                   ),
+                ),
+              ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

@@ -366,11 +366,15 @@ class _WelcomeHubViewState extends State<WelcomeHubView> {
                 ),
               ),
             ),
-            Text(
-              'Último acesso ▾',
-              style: TextStyle(
-                fontSize: 11.0,
-                color: palette.muted,
+            Flexible(
+              child: Text(
+                'Último acesso ▾',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.0,
+                  color: palette.muted,
+                ),
               ),
             ),
           ],

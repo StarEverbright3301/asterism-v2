@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/asterism_tokens.dart';
 import 'acp_settings_dialog.dart';
 import 'layout/workspace_selection_scope.dart';
 
@@ -41,14 +42,9 @@ class ChatDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final backgroundColor =
-        isDark ? const Color(0xFF14171D) : const Color(0xFFFFFFFF);
-
-    final borderColor =
-        isDark ? const Color(0xFF232832) : const Color(0xFFE2E6EB);
+    final palette = AsterismTokens.of(context);
+    final backgroundColor = palette.surface;
+    final borderColor = palette.border;
 
     final currentWidth = isOpen ? expandedWidth : collapsedWidth;
 
@@ -95,7 +91,7 @@ class ChatDrawer extends StatelessWidget {
 
   Widget _buildExpandedView(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final palette = AsterismTokens.of(context);
 
     Widget body;
     if (content != null) {
@@ -107,7 +103,7 @@ class ChatDrawer extends StatelessWidget {
         child: Text(
           'Zero-State Agent Session',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.6),
+            color: palette.muted,
           ),
         ),
       );
@@ -122,8 +118,7 @@ class ChatDrawer extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color:
-                    isDark ? const Color(0xFF232832) : const Color(0xFFE2E6EB),
+                color: palette.border,
                 width: 1.0,
               ),
             ),
@@ -140,6 +135,7 @@ class ChatDrawer extends StatelessWidget {
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.2,
+                          color: palette.fg,
                         ),
                       ),
                     ),
@@ -156,10 +152,9 @@ class ChatDrawer extends StatelessWidget {
                               vertical: 2.0,
                             ),
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF232B3A)
-                                  : const Color(0xFFE0E7FF),
+                              color: palette.panel,
                               borderRadius: BorderRadius.circular(4.0),
+                              border: Border.all(color: palette.border),
                             ),
                             child: Text(
                               cfg.preset.label,
@@ -167,9 +162,7 @@ class ChatDrawer extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10.0,
                                 fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? const Color(0xFF93C5FD)
-                                    : const Color(0xFF1E40AF),
+                                color: palette.accentText,
                               ),
                             ),
                           );

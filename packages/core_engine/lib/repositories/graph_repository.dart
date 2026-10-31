@@ -75,6 +75,9 @@ abstract class GraphRepository {
   /// Executa checkpoint TRUNCATE do WAL e compacta o banco via VACUUM.
   Future<void> compactDatabase();
 
+  /// Notifica os assinantes de streams reativas sobre mutações externas (ex.: undo/reversão/snapshot).
+  void notifyExternalMutation();
+
   /// Encerra as streams e fecha a conexão com o banco de dados.
   void close();
 }
@@ -139,6 +142,7 @@ class SqliteGraphRepository implements GraphRepository {
 
   @override
   Future<void> upsertSchema(SchemaDefinition schema) async {
+    final existing = await getSchema(schema.id);
     _engine.transaction(() {
       final fieldsJson =
           jsonEncode(schema.fields.map((k, v) => MapEntry(k, v.toJson())));
@@ -162,6 +166,7 @@ class SqliteGraphRepository implements GraphRepository {
       _logEvent(
         command: 'UPSERT_SCHEMA',
         affectedIds: [schema.id],
+        beforeState: existing?.toJson(),
         afterState: schema.toJson(),
       );
     });
@@ -182,9 +187,14 @@ class SqliteGraphRepository implements GraphRepository {
 
   @override
   Future<void> deleteSchema(String id) async {
+    final existing = await getSchema(id);
     _engine.transaction(() {
       _engine.db.execute('DELETE FROM schemas WHERE id = ?;', [id]);
-      _logEvent(command: 'DELETE_SCHEMA', affectedIds: [id]);
+      _logEvent(
+        command: 'DELETE_SCHEMA',
+        affectedIds: [id],
+        beforeState: existing?.toJson(),
+      );
     });
   }
 
@@ -201,6 +211,7 @@ class SqliteGraphRepository implements GraphRepository {
       }
     }
 
+    final existing = await getNode(node.id);
     _engine.transaction(() {
       _engine.db.execute(
         '''
@@ -228,6 +239,7 @@ class SqliteGraphRepository implements GraphRepository {
       _logEvent(
         command: 'UPSERT_NODE',
         affectedIds: [node.id],
+        beforeState: existing?.toJson(),
         afterState: node.toJson(),
       );
     });
@@ -294,9 +306,14 @@ class SqliteGraphRepository implements GraphRepository {
 
   @override
   Future<void> deleteNode(String id) async {
+    final existing = await getNode(id);
     _engine.transaction(() {
       _engine.db.execute('DELETE FROM nodes WHERE id = ?;', [id]);
-      _logEvent(command: 'DELETE_NODE', affectedIds: [id]);
+      _logEvent(
+        command: 'DELETE_NODE',
+        affectedIds: [id],
+        beforeState: existing?.toJson(),
+      );
     });
 
     if (!_nodeEventController.isClosed) {
@@ -310,6 +327,13 @@ class SqliteGraphRepository implements GraphRepository {
 
   @override
   Future<void> linkEdge(EdgeEntity edge) async {
+    final existingRows = _engine.db.select(
+      'SELECT * FROM edges WHERE id = ?;',
+      [edge.id],
+    );
+    final existingEdge =
+        existingRows.isNotEmpty ? _rowToEdge(existingRows.first) : null;
+
     _engine.transaction(() {
       _engine.db.execute(
         '''
@@ -333,6 +357,7 @@ class SqliteGraphRepository implements GraphRepository {
       _logEvent(
         command: 'LINK_EDGE',
         affectedIds: [edge.id, edge.sourceId, edge.targetId],
+        beforeState: existingEdge?.toJson(),
         afterState: edge.toJson(),
       );
     });
@@ -345,6 +370,13 @@ class SqliteGraphRepository implements GraphRepository {
   @override
   Future<void> unlinkEdge(
       String sourceId, String targetId, String relation) async {
+    final existingRows = _engine.db.select(
+      'SELECT * FROM edges WHERE source_id = ? AND target_id = ? AND relation = ?;',
+      [sourceId, targetId, relation],
+    );
+    final existingEdge =
+        existingRows.isNotEmpty ? _rowToEdge(existingRows.first) : null;
+
     _engine.transaction(() {
       _engine.db.execute(
         'DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ?;',
@@ -352,7 +384,12 @@ class SqliteGraphRepository implements GraphRepository {
       );
       _logEvent(
         command: 'UNLINK_EDGE',
-        affectedIds: [sourceId, targetId],
+        affectedIds: [
+          if (existingEdge != null) existingEdge.id,
+          sourceId,
+          targetId,
+        ],
+        beforeState: existingEdge?.toJson(),
       );
     });
 
@@ -550,6 +587,11 @@ class SqliteGraphRepository implements GraphRepository {
     } finally {
       _isCompacting = false;
     }
+    notifyExternalMutation();
+  }
+
+  @override
+  void notifyExternalMutation() {
     if (!_nodeEventController.isClosed) {
       _nodeEventController.add(null);
     }
