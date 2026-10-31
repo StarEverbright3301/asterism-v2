@@ -14,6 +14,8 @@ dependencies:
     path: ../../packages/cli_protocol
   core_engine:
     path: ../../packages/core_engine
+  google_fonts: ^8.2.1
+  flutter_markdown: ^0.7.7+1
 
 dev_dependencies:
   flutter_test:
