@@ -6,6 +6,42 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.10.0+10] - 2026-10-31 — Milestone 9: Refinamento Radical & Eliminação de Placebos (#27)
+
+Décimo release do Asterism 2.0, executando a Abordagem A (Refinamento Radical) e erradicando 100% dos stubs e placebos arquiteturais identificados nas Milestones 1 a 8: tipografia nativa oficial embutida, editor Markdown híbrido com modo livro (*Book View*), Edge WebView2 real no Windows com bridge procedural bidirecional e cérebro agêntico ACP com catálogo formal de ferramentas e loop multi-turn real.
+
+#### Adicionado
+- **Pilar 1 — Tipografia Nativa Oficial (`Inter` + `JetBrains Mono` — #27):**
+  - Integração do pacote `google_fonts: ^8.2.1` no `apps/desktop_app`.
+  - Configuração do `AsterismTokens.sans()` com fallback para tipografia de alta legibilidade de livro e `AsterismTokens.mono()` com `JetBrains Mono` para código, IDs e telemetria.
+  - Atualização dos temas claro e escuro (`AsterismTokens.dark` / `AsterismTokens.light`) com `TextTheme` proporcional em conformidade com o design template.
+- **Pilar 2 — Editor Markdown Híbrido com Modo Livro (`rich_buffer_primitive.dart` — #27):**
+  - Barra superior de alternância fluida entre **Modo Escrita** (edição contínua em prosa com debounce, autosave e menu de menções `@`) e **Modo Livro** (leitura imersiva com renderização Markdown rica via `flutter_markdown`).
+  - Flush atômico de alterações pendentes ao alternar modos e restauração de foco ao retornar à escrita.
+  - Estilização tipográfica proporcional para títulos (`h1`, `h2`, `h3`), parágrafos, blocos de citação e blocos de código com cores e bordas derivadas da paleta `AsterismPalette`.
+  - Layout resiliente em painéis estreitos com tratamento de overflow em divisões fracionárias de viewport.
+- **Pilar 3 — Edge WebView2 Nativo Real no Windows & Adapter Headless (`html_sandbox_primitive.dart`, `webview_adapter.dart` — #27):**
+  - Integração do plugin `webview_windows: ^0.4.0` para execução real de scripts JavaScript procedurais no Windows Desktop.
+  - Criação da abstração `AsterismWebviewAdapter` com implementações `WindowsWebviewAdapter` (Edge WebView2 em produção) e `HeadlessWebviewAdapter` (execução determinística sem GPU para `flutter test`).
+  - Injeção automática da ponte `window.asterism` via `AsterismJsBridge.injectionScript` e despacho bidirecional assíncrono via `postMessage` conectado ao `IpcCommandDispatcher` e persistência SQLite.
+- **Pilar 4 — Catálogo Unificado de Tools & Loop Agêntico Multi-Turn (`packages/core_engine/lib/acp/` — #27):**
+  - Criação do `AcpToolsCatalog` formalizando os schemas JSON Schema das ferramentas nos 5 domínios fundamentais (`schema_upsert`, `node_upsert`, `node_patch`, `node_query`, `node_get`, `edge_link`, `edge_unlink`, `view_set_tree`, `view_mount_html`, `state_undo`, `inspect_screenshot`).
+  - Conversores de formato nativo para APIs de terceiros: `toOpenAiTools()`, `toGeminiTools()` e `toAnthropicTools()`.
+  - Mapeamento determinístico de tool calls para `CommandRequest` via `mapToolCallToCommand`.
+  - Implementação do loop multi-turn com tool calling iterativo no `AcpAgentController.sendUserMessage()`: processamento encadeado de ferramentas (até 5 passos) com execução factual no SQLite e disparo automático do Loop Obrigatório de Visão em mutações de layout.
+  - Atualização do `ByokHttpAcpTransport` para despacho de ferramentas nativas e recepção de `tool_calls` / `functionCall` / `tool_use`.
+
+#### Testes e Qualidade
+- Suíte completa de testes expandida para **147 testes automatizados** com 100% de aprovação nos 4 pacotes do monorepo:
+  - `packages/cli_protocol`: 16/16 testes unitários.
+  - `packages/core_engine`: 69/69 testes (incluindo `acp_multi_turn_tool_calling_test.dart` e `ipc_server_test.dart` com polling anti-flaky).
+  - `tools/asterism_cli`: 8/8 testes E2E.
+  - `apps/desktop_app`: 54/54 testes (incluindo `asterism_typography_test.dart`, `rich_buffer_hybrid_test.dart` e `html_sandbox_webview_test.dart`).
+- Análise estática limpa com 0 avisos e 0 erros no `dart analyze .`.
+- Formatação de código 100% aderente com `dart format .`.
+
+---
+
 ## [0.9.0+9] - 2026-10-31 — Milestone 8: View de Configurações Completa, Cofre BYOK Mascarado & Manutenção SQLite VACUUM (#23)
 
 Nono release do Asterism 2.0, entregando a view dedicada de Configurações em duas colunas (`SettingsWorkspaceView` — Página 3 do molde *Asterism Core — Workspace Shell*) com 4 categorias integradas ao runtime real: **Geral e Agente**, **Aparência** (Dark/Light em tempo real), **Modelos BYOK** (cofre isolado em `~/.asterism/credentials.json` com máscara `sk-...` e zero vazamento em `acp_config.json`) e **Banco e armazenamento** (manutenção `VACUUM` + `PRAGMA wal_checkpoint(TRUNCATE)` pausando watchers sem `SQLITE_BUSY`, gerenciamento de Snapshots e exportação JSON).
