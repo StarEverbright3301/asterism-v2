@@ -6,6 +6,38 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.8.0+8] - 2026-10-31 — Milestone 7: Workspace Shell Chrome, Manipulação Direta & Time Machine FK Guard (#22)
+
+Oitavo release do Asterism 2.0, entregando a moldura completa de sistema operacional maleável (*Workspace Shell Chrome*) em conformidade com o design system OKLCH (`AsterismTokens`), autonomia humana via diálogos de manipulação direta (criação de nós, schemas e views sem depender de um agente ACP ativo) e a máquina do tempo interativa (`Time Machine`) com reversão LIFO sequencial (`revertToEvent`) e reversão cirúrgica (`cherryPickRevertEvent`) protegida por guarda de integridade referencial (*FK Guard*).
+
+#### Adicionado
+- **Fatia 7.1 — TopBar 40px, Paleta Global `Ctrl+K`, Node Explorer Sidebar 248px & Manipulação Direta (`apps/desktop_app/lib/ui/shell/` e `ui/dialogs/` — #22):**
+  - Barra superior `AsterismTopBar` (`40px`, `asterism_top_bar.dart`) com marca **Asterism** (`v0.8`), seletor do mundo ativo com atalho para o `WelcomeHubView`, gatilho central da paleta global (`Buscar nós, comandos, schemas... Ctrl+K`), pílula de status IPC (`ws://127.0.0.1:42100 · WAL`), alternador de tema (`Dark` / `Light`) e botão de abertura/fechamento da gaveta do Agente ACP (`Ctrl+J`).
+  - Paleta de comandos global `CommandPaletteDialog` (`command_palette_dialog.dart`) acionada via atalho `Ctrl+K` (ou clique na TopBar), com filtragem instantânea em tempo real dos nós do grafo SQLite e catálogo de ações rápidas de workspace.
+  - Barra lateral `NodeExplorerSidebar` (`248px`, `node_explorer_sidebar.dart`) exibindo a árvore reativa de pastas derivadas das tags `folder:<Nome>` com contadores de itens, seleção sincronizada via `WorkspaceSelectionScope`, rodapé com estatísticas de `schemas`, `views` e `event_log`, e botões de criação rápida (`＋ Nó`, `＋ Schema`).
+  - Diálogos de manipulação direta humana (`quick_entity_dialogs.dart`) permitindo operar o workspace com 100% de autonomia mesmo com o Agente ACP offline: `QuickNodeDialog` (criação/edição de nós com pasta `folder:*`, schema opcional e conteúdo Markdown), `QuickSchemaDialog` (definição de schemas tipados) e `QuickViewManagerDialog` (alternância e criação de views Split, Grafo, Editor ou Mapa).
+- **Fatia 7.2 — Workspace Taskbar 38px, StatusBar 26px & Alinhamento Visual do `ChatDrawer` (`apps/desktop_app/lib/ui/shell/` e `ui/chat_drawer.dart` — #22):**
+  - Barra de janelas `WorkspaceTaskbar` (`38px`, `workspace_taskbar.dart`) apresentando pílulas dos painéis abertos na `ViewDefinition` ativa (`Grafo`, `Editor`, `Mapa`, `Timeline`, `Inspector`, `Sandbox`), botão `＋ Painel` e controles de preset de layout (`Split`, `Grid`, `Focus`) que persistem a árvore de layout diretamente no SQLite.
+  - Barra de status inferior `WorkspaceStatusBar` (`26px`, `workspace_status_bar.dart`) com indicadores em tempo real do motor SQLite (`WAL · FTS5`), contagem de nós e arestas do mundo, status do loop visual (`inspect.screenshot --annotate`) e modelo ACP ativo.
+  - Alinhamento visual do `ChatDrawer` com os tokens `AsterismTokens` (cabeçalho `Agent Console`, sub-rótulo `ACP · JSON-RPC stdio`, indicador `live` e estilização harmônica com a moldura do shell).
+- **Fatia 7.3 — Floating Utility Dock, `Time Machine` com FK Guard & Card `PREVIEW` no Grafo (`packages/core_engine/lib/events/` e `apps/desktop_app/lib/ui/` — #22):**
+  - Dock flutuante `FloatingUtilityDock` (`floating_utility_dock.dart`) no canto inferior direito do canvas com atalhos para `Time Machine`, `Visual Inspect`, `＋ Nó` e `Views`.
+  - Motor de reversão no `EventSourcingManager` (`event_sourcing_manager.dart`) com dois modos de operação atômica e emissão reativa automática (`notifyGraphChanged()`):
+    - **Rollback até este ponto (`revertToEvent`):** Desfaz sequencialmente na ordem inversa estrita (`LIFO`, do evento mais recente até o alvo), garantindo que nós e arestas filhos sejam revertidos antes de seus schemas ou nós pais.
+    - **Reversão cirúrgica (`cherryPickRevertEvent`) com FK Guard:** Verifica dependências antes de desfazer um único evento isolado (bloqueando a remoção de um `schema` que possua nós dependentes ou de um `node` que possua arestas conectadas) e retorna `TimeMachineRevertResult` com a lista de dependências bloqueadoras.
+  - Card flutuante `PREVIEW` no `GraphCanvasPrimitive` (`graph_canvas_primitive.dart`) exibindo metadados, pasta e resumo Markdown do nó selecionado, com ações rápidas **Abrir no Editor** (montando automaticamente uma view dividida `graph_canvas` + `rich_buffer` se necessário) e **＋ Conectar** (criação direta de arestas tipadas).
+
+#### Testes e Qualidade
+- Suíte completa de testes expandida para **137 testes automatizados** com 100% de aprovação nos 4 pacotes do monorepo:
+  - `packages/cli_protocol`: 16/16 testes unitários.
+  - `packages/core_engine`: 67/67 testes (incluindo `time_machine_revert_test.dart` validando o bloqueio por FK Guard no cherry-pick de schema com nós dependentes, rollback sequencial LIFO de 4 eventos encadeados com notificação reativa e cherry-pick de edição isolada).
+  - `tools/asterism_cli`: 8/8 testes E2E.
+  - `apps/desktop_app`: 46/46 testes (incluindo `workspace_shell_chrome_test.dart` validando a renderização completa do Shell Chrome, fluxo de manipulação direta humana sem agente, filtragem em tempo real na paleta `Ctrl+K` e o popover `Time Machine` com banner de FK Guard e rollback completo).
+- Análise estática limpa com 0 avisos e 0 erros no `dart analyze .`.
+- Formatação de código 100% aderente às diretrizes oficiais com `dart format`.
+
+---
+
 ## [0.7.0+7] - 2026-10-31 — Milestone 6: Scanner de Runtime Local, Persistência `.asterism.db` em WAL & Welcome Hub (#21)
 
 Sétimo release do Asterism 2.0, introduzindo descoberta automática de runtimes de IA no PC (`AcpRuntimeScanner`), transportes nativos para Ollama local (`OllamaAcpTransport` com JSON Schema estruturado e streaming NDJSON) e provedores BYOK HTTP (`ByokHttpAcpTransport` com armazenamento isolado em `credentials.json`), gerenciador de sessões multi-mundo com persistência real em arquivos `.asterism.db` em modo SQLite WAL (`WorkspaceManager`) e tela inicial de boas-vindas (`WelcomeHubView`) fiel aos tokens visuais OKLCH do molde (`AsterismTokens`).

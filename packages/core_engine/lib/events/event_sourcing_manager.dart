@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:meta/meta.dart';
+
 import '../database/schema_definition.dart';
 import '../database/sqlite_engine.dart';
 import '../models/edge_entity.dart';
@@ -7,6 +9,22 @@ import '../models/node_entity.dart';
 import '../models/view_definition.dart';
 import '../repositories/graph_repository.dart';
 import 'mutation_event.dart';
+
+/// Resultado estruturado de uma operação de reversão na Time Machine.
+@immutable
+class RevertOperationResult {
+  final bool success;
+  final int revertedCount;
+  final String message;
+  final List<String> blockingDependencies;
+
+  const RevertOperationResult({
+    required this.success,
+    required this.revertedCount,
+    required this.message,
+    this.blockingDependencies = const [],
+  });
+}
 
 /// Gerenciador de Event Sourcing para registro de auditoria, reversão atômica (undo)
 /// e snapshots nomeados no Asterism Core Engine.
@@ -96,7 +114,7 @@ CREATE TABLE IF NOT EXISTS snapshots (
   Future<bool> undo({int steps = 1}) async {
     if (steps <= 0) return false;
 
-    return engine.transaction(() {
+    final didUndo = engine.transaction(() {
       final rows = engine.db.select(
         '''
         SELECT event_id, command, affected_ids_json, before_state_json, after_state_json, timestamp
@@ -130,6 +148,198 @@ CREATE TABLE IF NOT EXISTS snapshots (
 
       return true;
     });
+
+    if (didUndo) {
+      repository.notifyExternalMutation();
+    }
+    return didUndo;
+  }
+
+  /// Reverte em pilha (LIFO) todos os eventos desde o topo até [targetEventId] (inclusive).
+  Future<RevertOperationResult> revertToEvent(String targetEventId) async {
+    final targetRows = engine.db.select(
+      'SELECT rowid FROM events_log WHERE event_id = ?;',
+      [targetEventId],
+    );
+    if (targetRows.isEmpty) {
+      return RevertOperationResult(
+        success: false,
+        revertedCount: 0,
+        message: 'Evento "$targetEventId" não encontrado no log.',
+      );
+    }
+
+    final targetRowId = (targetRows.first['rowid'] as num).toInt();
+
+    final rows = engine.db.select(
+      '''
+      SELECT event_id, command, affected_ids_json, before_state_json, after_state_json, timestamp
+      FROM events_log
+      WHERE rowid >= ?
+      ORDER BY rowid DESC;
+      ''',
+      [targetRowId],
+    );
+
+    if (rows.isEmpty) {
+      return RevertOperationResult(
+        success: false,
+        revertedCount: 0,
+        message: 'Nenhum evento para reverter até "$targetEventId".',
+      );
+    }
+
+    engine.transaction(() {
+      for (final row in rows) {
+        final event = MutationEvent.fromJson({
+          'event_id': row['event_id'],
+          'command': row['command'],
+          'affected_ids_json': row['affected_ids_json'],
+          'before_state_json': row['before_state_json'],
+          'after_state_json': row['after_state_json'],
+          'timestamp': row['timestamp'],
+        });
+
+        _revertEvent(event);
+        engine.db.execute(
+          'DELETE FROM events_log WHERE event_id = ?;',
+          [event.eventId],
+        );
+      }
+    });
+
+    repository.notifyExternalMutation();
+    return RevertOperationResult(
+      success: true,
+      revertedCount: rows.length,
+      message: 'Revertidos ${rows.length} evento(s) até $targetEventId.',
+    );
+  }
+
+  /// Reverte isoladamente um único evento ([eventId]) verificando dependências de chave estrangeira (FK Guard).
+  Future<RevertOperationResult> cherryPickRevertEvent(String eventId) async {
+    final rows = engine.db.select(
+      '''
+      SELECT rowid, event_id, command, affected_ids_json, before_state_json, after_state_json, timestamp
+      FROM events_log
+      WHERE event_id = ?;
+      ''',
+      [eventId],
+    );
+
+    if (rows.isEmpty) {
+      return RevertOperationResult(
+        success: false,
+        revertedCount: 0,
+        message: 'Evento "$eventId" não encontrado no histórico.',
+      );
+    }
+
+    final row = rows.first;
+    final eventRowId = (row['rowid'] as num).toInt();
+    final event = MutationEvent.fromJson({
+      'event_id': row['event_id'],
+      'command': row['command'],
+      'affected_ids_json': row['affected_ids_json'],
+      'before_state_json': row['before_state_json'],
+      'after_state_json': row['after_state_json'],
+      'timestamp': row['timestamp'],
+    });
+
+    final cmd = event.command.toUpperCase();
+    final before = event.beforeState;
+    final after = event.afterState;
+
+    // 1. Validação de FK para criação de Schema
+    if (_isSchemaEvent(cmd, before, after) && before == null) {
+      final schemaId = event.affectedIds.isNotEmpty
+          ? event.affectedIds.first
+          : (after?['id'] as String?);
+      if (schemaId != null) {
+        final depRows = engine.db.select(
+          'SELECT id, label FROM nodes WHERE schema_id = ?;',
+          [schemaId],
+        );
+        if (depRows.isNotEmpty) {
+          final depIds = depRows.map((r) => r['id'] as String).toList();
+          final depLabels = depRows.map((r) => r['label'] as String).join(', ');
+          return RevertOperationResult(
+            success: false,
+            revertedCount: 0,
+            message:
+                'Não é possível reverter isoladamente o schema "$schemaId" pois há ${depRows.length} nó(s) dependente(s) ($depLabels). Use "Reverter até este ponto".',
+            blockingDependencies: depIds,
+          );
+        }
+      }
+    }
+
+    // 2. Validação de integridade para criação de Nó
+    if (_isNodeEvent(cmd, before, after) && before == null) {
+      final nodeId = event.affectedIds.isNotEmpty
+          ? event.affectedIds.first
+          : (after?['id'] as String?);
+      if (nodeId != null) {
+        final depEdgeRows = engine.db.select(
+          'SELECT id FROM edges WHERE source_id = ? OR target_id = ?;',
+          [nodeId, nodeId],
+        );
+        final laterEvents = engine.db.select(
+          '''
+          SELECT event_id, affected_ids_json
+          FROM events_log
+          WHERE rowid > ?;
+          ''',
+          [eventRowId],
+        );
+        final laterTouchingSameNode = <String>[];
+        for (final le in laterEvents) {
+          final idsRaw = le['affected_ids_json'] as String? ?? '[]';
+          try {
+            final ids = (jsonDecode(idsRaw) as List).cast<String>();
+            if (ids.contains(nodeId)) {
+              laterTouchingSameNode.add(le['event_id'] as String);
+            }
+          } catch (_) {}
+        }
+
+        if (depEdgeRows.isNotEmpty || laterTouchingSameNode.isNotEmpty) {
+          final edgeIds = depEdgeRows.map((r) => r['id'] as String).toList();
+          final blockers =
+              <String>{...edgeIds, ...laterTouchingSameNode}.toList();
+          return RevertOperationResult(
+            success: false,
+            revertedCount: 0,
+            message:
+                'Não é possível reverter isoladamente o nó "$nodeId" pois existem arestas ou edições posteriores dependentes (${blockers.join(", ")}). Use "Reverter até este ponto".',
+            blockingDependencies: blockers,
+          );
+        }
+      }
+    }
+
+    try {
+      engine.transaction(() {
+        _revertEvent(event);
+        engine.db.execute(
+          'DELETE FROM events_log WHERE event_id = ?;',
+          [event.eventId],
+        );
+      });
+    } catch (e) {
+      return RevertOperationResult(
+        success: false,
+        revertedCount: 0,
+        message: 'Falha de integridade ao reverter evento "$eventId": $e',
+      );
+    }
+
+    repository.notifyExternalMutation();
+    return RevertOperationResult(
+      success: true,
+      revertedCount: 1,
+      message: 'Evento "$eventId" (${event.command}) revertido com sucesso.',
+    );
   }
 
   void _revertEvent(MutationEvent event) {
@@ -537,6 +747,7 @@ CREATE TABLE IF NOT EXISTS snapshots (
       }
     });
 
+    repository.notifyExternalMutation();
     return true;
   }
 

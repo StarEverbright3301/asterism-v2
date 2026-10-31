@@ -224,19 +224,26 @@ class _WorkspaceCanvasState extends State<WorkspaceCanvas> {
 
     final effectiveInspector =
         widget.visualInspector ?? dispatcher?.visualInspector;
+    final outerSelection = WorkspaceSelectionScope.maybeOf(context);
+
+    final inner = VisualAnnotationScope(
+      showAnnotations: widget.showAnnotations,
+      inspector: effectiveInspector,
+      child: Container(
+        color: backgroundColor,
+        width: double.infinity,
+        height: double.infinity,
+        child: content,
+      ),
+    );
+
+    if (outerSelection != null) {
+      return inner;
+    }
 
     return WorkspaceSelectionScope(
       notifier: _selectionController,
-      child: VisualAnnotationScope(
-        showAnnotations: widget.showAnnotations,
-        inspector: effectiveInspector,
-        child: Container(
-          color: backgroundColor,
-          width: double.infinity,
-          height: double.infinity,
-          child: content,
-        ),
-      ),
+      child: inner,
     );
   }
 }
