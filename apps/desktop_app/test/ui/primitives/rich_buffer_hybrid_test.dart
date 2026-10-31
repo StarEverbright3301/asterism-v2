@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('RichBuffer alterna entre Modo Edicao e Modo Leitura com Markdown renderizado', (tester) async {
+  testWidgets(
+      'RichBuffer alterna entre Modo Edicao e Modo Leitura com Markdown renderizado',
+      (tester) async {
     final engine = SqliteEngine.inMemory();
     final repo = SqliteGraphRepository(engine);
     await repo.upsertNode(NodeEntity(
@@ -23,8 +25,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Toggle button deve existir
-    expect(find.byKey(const Key('rich_buffer_view_mode_toggle')), findsOneWidget);
-    
+    expect(
+        find.byKey(const Key('rich_buffer_view_mode_toggle')), findsOneWidget);
+
     // Inicialmente no modo edição
     expect(find.byKey(const Key('rich_buffer_input_doc_test')), findsOneWidget);
     expect(find.byKey(const Key('rich_buffer_markdown_view')), findsNothing);
@@ -36,7 +39,8 @@ void main() {
     // No modo leitura, o Markdown é renderizado e o campo de texto de edição é ocultado
     expect(find.byKey(const Key('rich_buffer_markdown_view')), findsOneWidget);
     expect(find.text('A Chama Fractal'), findsOneWidget);
-    expect(find.textContaining('A luz dobrou-se sobre si mesma.'), findsOneWidget);
+    expect(
+        find.textContaining('A luz dobrou-se sobre si mesma.'), findsOneWidget);
 
     // Alterna de volta para modo edição
     await tester.tap(find.byKey(const Key('rich_buffer_view_mode_toggle')));

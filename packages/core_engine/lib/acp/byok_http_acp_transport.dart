@@ -127,14 +127,18 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
               final name = fn['name']?.toString() ?? '';
               Map<String, dynamic> args = const {};
               try {
-                args = (jsonDecode(fn['arguments']?.toString() ?? '{}') as Map).cast<String, dynamic>();
+                args = (jsonDecode(fn['arguments']?.toString() ?? '{}') as Map)
+                    .cast<String, dynamic>();
               } catch (_) {}
-              commands.add(AcpToolsCatalog.mapToolCallToCommand(name, args, requestId: tc['id']?.toString()));
+              commands.add(AcpToolsCatalog.mapToolCallToCommand(name, args,
+                  requestId: tc['id']?.toString()));
             }
           }
           final replyText = firstMsg?['content']?.toString();
           return AcpTurnResponse(
-            replyText: (replyText != null && replyText.isNotEmpty) ? replyText : 'Executando ferramentas...',
+            replyText: (replyText != null && replyText.isNotEmpty)
+                ? replyText
+                : 'Executando ferramentas...',
             commands: commands,
           );
         }
@@ -164,19 +168,29 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
         final contentBlocks = decoded['content'] as List?;
 
         // Suporte formal a Tool Calling nativo da Anthropic
-        final toolUseBlocks = contentBlocks?.where((b) => (b as Map)['type'] == 'tool_use').toList();
+        final toolUseBlocks = contentBlocks
+            ?.where((b) => (b as Map)['type'] == 'tool_use')
+            .toList();
         if (toolUseBlocks != null && toolUseBlocks.isNotEmpty) {
           final commands = <CommandRequest>[];
           for (final b in toolUseBlocks) {
             final m = b as Map;
             final name = m['name']?.toString() ?? '';
-            final input = (m['input'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
-            commands.add(AcpToolsCatalog.mapToolCallToCommand(name, input, requestId: m['id']?.toString()));
+            final input = (m['input'] as Map?)?.cast<String, dynamic>() ??
+                <String, dynamic>{};
+            commands.add(AcpToolsCatalog.mapToolCallToCommand(name, input,
+                requestId: m['id']?.toString()));
           }
-          final textBlocks = contentBlocks?.where((b) => (b as Map)['type'] == 'text').toList();
-          final text = (textBlocks != null && textBlocks.isNotEmpty) ? (textBlocks.first as Map)['text']?.toString() : null;
+          final textBlocks = contentBlocks
+              ?.where((b) => (b as Map)['type'] == 'text')
+              .toList();
+          final text = (textBlocks != null && textBlocks.isNotEmpty)
+              ? (textBlocks.first as Map)['text']?.toString()
+              : null;
           return AcpTurnResponse(
-            replyText: (text != null && text.isNotEmpty) ? text : 'Executando ferramentas...',
+            replyText: (text != null && text.isNotEmpty)
+                ? text
+                : 'Executando ferramentas...',
             commands: commands,
           );
         }
@@ -224,19 +238,26 @@ Respond with a JSON object containing "reply_text" (string) and "commands" (arra
       final parts = firstContent?['parts'] as List?;
 
       // Suporte formal a Tool Calling nativo do Google Gemini
-      final fnCalls = parts?.where((p) => (p as Map).containsKey('functionCall')).toList();
+      final fnCalls =
+          parts?.where((p) => (p as Map).containsKey('functionCall')).toList();
       if (fnCalls != null && fnCalls.isNotEmpty) {
         final commands = <CommandRequest>[];
         for (final p in fnCalls) {
           final fn = (p as Map)['functionCall'] as Map;
           final name = fn['name']?.toString() ?? '';
-          final args = (fn['args'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+          final args = (fn['args'] as Map?)?.cast<String, dynamic>() ??
+              <String, dynamic>{};
           commands.add(AcpToolsCatalog.mapToolCallToCommand(name, args));
         }
-        final textParts = parts?.where((p) => (p as Map).containsKey('text')).toList();
-        final text = (textParts != null && textParts.isNotEmpty) ? (textParts.first as Map)['text']?.toString() : null;
+        final textParts =
+            parts?.where((p) => (p as Map).containsKey('text')).toList();
+        final text = (textParts != null && textParts.isNotEmpty)
+            ? (textParts.first as Map)['text']?.toString()
+            : null;
         return AcpTurnResponse(
-          replyText: (text != null && text.isNotEmpty) ? text : 'Executando ferramentas...',
+          replyText: (text != null && text.isNotEmpty)
+              ? text
+              : 'Executando ferramentas...',
           commands: commands,
         );
       }

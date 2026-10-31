@@ -77,7 +77,8 @@ void main() {
 
       Future<void> waitForCount(int targetCount) async {
         final sw = Stopwatch()..start();
-        while (receivedEnvelopes.length < targetCount && sw.elapsedMilliseconds < 2000) {
+        while (receivedEnvelopes.length < targetCount &&
+            sw.elapsedMilliseconds < 2000) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
       }

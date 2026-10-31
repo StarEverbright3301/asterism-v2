@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('HtmlSandboxPrimitive inicializa com adaptador nativo e processa mensagens da bridge', (tester) async {
+  testWidgets(
+      'HtmlSandboxPrimitive inicializa com adaptador nativo e processa mensagens da bridge',
+      (tester) async {
     final engine = SqliteEngine.inMemory();
     final repo = SqliteGraphRepository(engine);
 
@@ -25,8 +27,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.byKey(const Key('html_sandbox_viewport_sandbox_test')), findsOneWidget);
-    expect(find.byKey(const Key('html_sandbox_webview_host_sandbox_test')), findsOneWidget);
+    expect(find.byKey(const Key('html_sandbox_viewport_sandbox_test')),
+        findsOneWidget);
+    expect(find.byKey(const Key('html_sandbox_webview_host_sandbox_test')),
+        findsOneWidget);
     expect(find.text('window.asterism'), findsOneWidget);
 
     // Simula mensagem enviada do JS: inserção de um nó via window.asterism.nodes.upsert

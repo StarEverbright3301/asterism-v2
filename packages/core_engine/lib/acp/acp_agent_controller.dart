@@ -743,7 +743,8 @@ class AcpAgentController {
       }
 
       // Se o turno não gerou comandos ou o transporte não é multi-turn, encerra o loop
-      if (turnResponse.commands.isEmpty || _transport is! MultiTurnAcpTransport) {
+      if (turnResponse.commands.isEmpty ||
+          _transport is! MultiTurnAcpTransport) {
         break;
       }
     }

@@ -12,13 +12,15 @@ class AcpToolsCatalog {
   static const List<Map<String, dynamic>> toolsDefinitions = [
     {
       'name': 'schema_upsert',
-      'description': 'Cria ou atualiza uma definição de Schema ontológico no grafo.',
+      'description':
+          'Cria ou atualiza uma definição de Schema ontológico no grafo.',
       'parameters': {
         'type': 'object',
         'properties': {
           'id': {
             'type': 'string',
-            'description': 'Identificador único do Schema (ex.: character_schema, place_schema).',
+            'description':
+                'Identificador único do Schema (ex.: character_schema, place_schema).',
           },
           'label': {
             'type': 'string',
@@ -34,7 +36,8 @@ class AcpToolsCatalog {
     },
     {
       'name': 'node_upsert',
-      'description': 'Cria ou substitui uma entidade/nó no banco de dados SQLite.',
+      'description':
+          'Cria ou substitui uma entidade/nó no banco de dados SQLite.',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -69,7 +72,8 @@ class AcpToolsCatalog {
     },
     {
       'name': 'node_patch',
-      'description': 'Atualiza parcialmente campos de dados de um nó existente.',
+      'description':
+          'Atualiza parcialmente campos de dados de um nó existente.',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -87,7 +91,8 @@ class AcpToolsCatalog {
     },
     {
       'name': 'node_query',
-      'description': 'Consulta nós cadastrados por schema, tag ou termo textual.',
+      'description':
+          'Consulta nós cadastrados por schema, tag ou termo textual.',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -122,7 +127,8 @@ class AcpToolsCatalog {
     },
     {
       'name': 'edge_link',
-      'description': 'Cria uma aresta direcionada conectando dois nós (relacionamento semântico).',
+      'description':
+          'Cria uma aresta direcionada conectando dois nós (relacionamento semântico).',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -136,11 +142,13 @@ class AcpToolsCatalog {
           },
           'rel': {
             'type': 'string',
-            'description': 'Tipo da relação (ex.: references, contains, map_pin).',
+            'description':
+                'Tipo da relação (ex.: references, contains, map_pin).',
           },
           'meta': {
             'type': 'object',
-            'description': 'Metadados adicionais da aresta (ex.: coordenadas x, y).',
+            'description':
+                'Metadados adicionais da aresta (ex.: coordenadas x, y).',
           },
         },
         'required': ['from', 'to', 'rel'],
@@ -170,7 +178,8 @@ class AcpToolsCatalog {
     },
     {
       'name': 'view_set_tree',
-      'description': 'Configura a árvore de layout visual e projeta os painéis na tela.',
+      'description':
+          'Configura a árvore de layout visual e projeta os painéis na tela.',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -187,7 +196,8 @@ class AcpToolsCatalog {
           },
           'activate': {
             'type': 'boolean',
-            'description': 'Se verdadeiro, torna esta vista imediatamente ativa.',
+            'description':
+                'Se verdadeiro, torna esta vista imediatamente ativa.',
           },
         },
         'required': ['layout_tree'],
@@ -195,7 +205,8 @@ class AcpToolsCatalog {
     },
     {
       'name': 'view_mount_html',
-      'description': 'Monta um painel HTML interativo sandboxed com Edge WebView2.',
+      'description':
+          'Monta um painel HTML interativo sandboxed com Edge WebView2.',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -221,7 +232,8 @@ class AcpToolsCatalog {
     },
     {
       'name': 'state_undo',
-      'description': 'Reverte uma ou mais mutações ontológicas via Time Machine.',
+      'description':
+          'Reverte uma ou mais mutações ontológicas via Time Machine.',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -234,7 +246,8 @@ class AcpToolsCatalog {
     },
     {
       'name': 'inspect_screenshot',
-      'description': 'Captura a tela atual com marcações semânticas para o Loop de Visão.',
+      'description':
+          'Captura a tela atual com marcações semânticas para o Loop de Visão.',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -291,7 +304,8 @@ class AcpToolsCatalog {
     Map<String, dynamic> arguments, {
     String? requestId,
   }) {
-    final effectiveId = requestId ?? 'cmd_tool_${DateTime.now().microsecondsSinceEpoch}';
+    final effectiveId =
+        requestId ?? 'cmd_tool_${DateTime.now().microsecondsSinceEpoch}';
 
     switch (toolName) {
       case 'schema_upsert':

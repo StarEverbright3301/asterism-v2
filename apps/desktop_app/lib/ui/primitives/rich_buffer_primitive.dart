@@ -285,7 +285,8 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
               border: Border(
                 bottom: BorderSide(color: borderColor, width: 1.0),
               ),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(5.0)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(5.0)),
             ),
             child: Row(
               children: [
@@ -310,8 +311,11 @@ class _RichBufferPrimitiveState extends State<RichBufferPrimitive> {
                   key: const Key('rich_buffer_view_mode_toggle'),
                   iconSize: 18.0,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28.0, minHeight: 28.0),
-                  tooltip: _isReadingMode ? 'Alternar para Modo Edição' : 'Alternar para Modo Leitura',
+                  constraints:
+                      const BoxConstraints(minWidth: 28.0, minHeight: 28.0),
+                  tooltip: _isReadingMode
+                      ? 'Alternar para Modo Edição'
+                      : 'Alternar para Modo Leitura',
                   icon: Icon(
                     _isReadingMode ? Icons.edit : Icons.chrome_reader_mode,
                     color: palette.muted,

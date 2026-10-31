@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'package:cli_protocol/cli_protocol.dart';
 import 'package:core_engine/core_engine.dart';
 import 'package:test/test.dart';
 
@@ -25,7 +23,10 @@ class MockMultiTurnTransport implements MultiTurnAcpTransport {
       callCount++;
       return AcpTurnResponse(
         replyText: 'Executando passo $callCount...',
-        commands: toolsForThisTurn.map((t) => AcpToolsCatalog.mapToolCallToCommand(t.name, t.arguments)).toList(),
+        commands: toolsForThisTurn
+            .map((t) =>
+                AcpToolsCatalog.mapToolCallToCommand(t.name, t.arguments))
+            .toList(),
       );
     }
 
@@ -46,21 +47,25 @@ class AcpToolCall {
 
 void main() {
   group('AcpToolsCatalog & Multi-Turn Agêntico', () {
-    test('AcpToolsCatalog define schemas nos 5 domínios fundamentais e converte formatos de provedores', () {
-      final tools = AcpToolsCatalog.toolsDefinitions;
+    test(
+        'AcpToolsCatalog define schemas nos 5 domínios fundamentais e converte formatos de provedores',
+        () {
+      const tools = AcpToolsCatalog.toolsDefinitions;
       expect(tools, isNotEmpty);
 
       final toolNames = tools.map((t) => t['name']).toSet();
-      expect(toolNames, containsAll([
-        'schema_upsert',
-        'node_upsert',
-        'node_patch',
-        'node_query',
-        'edge_link',
-        'edge_unlink',
-        'view_set_tree',
-        'state_undo',
-      ]));
+      expect(
+          toolNames,
+          containsAll([
+            'schema_upsert',
+            'node_upsert',
+            'node_patch',
+            'node_query',
+            'edge_link',
+            'edge_unlink',
+            'view_set_tree',
+            'state_undo',
+          ]));
 
       // Conversão OpenAI
       final openAiTools = AcpToolsCatalog.toOpenAiTools();
@@ -69,7 +74,7 @@ void main() {
 
       // Conversão Gemini
       final geminiTools = AcpToolsCatalog.toGeminiTools();
-      expect(geminiTools['functionDeclarations'], isA<List>());
+      expect(geminiTools['functionDeclarations'], isA<List<dynamic>>());
 
       // Conversão Anthropic
       final anthropicTools = AcpToolsCatalog.toAnthropicTools();
@@ -87,11 +92,14 @@ void main() {
       expect(cmd.payload['label'], equals('Arthur Pendragon'));
     });
 
-    test('AcpAgentController executa loop multi-turn real com tool calling resolvendo criação e consulta no SQLite', () async {
+    test(
+        'AcpAgentController executa loop multi-turn real com tool calling resolvendo criação e consulta no SQLite',
+        () async {
       final engine = SqliteEngine.inMemory();
       final repo = SqliteGraphRepository(engine);
       final events = EventSourcingManager(engine: engine, repository: repo);
-      final dispatcher = IpcCommandDispatcher(repository: repo, eventSourcing: events);
+      final dispatcher =
+          IpcCommandDispatcher(repository: repo, eventSourcing: events);
 
       final multiTurnTransport = MockMultiTurnTransport(
         stepToolCalls: [
@@ -126,7 +134,8 @@ void main() {
             ),
           ],
         ],
-        finalReply: 'Criei a Runa de Fogo Antiga e a conectei à Montanha Sagrada com sucesso.',
+        finalReply:
+            'Criei a Runa de Fogo Antiga e a conectei à Montanha Sagrada com sucesso.',
       );
 
       final controller = AcpAgentController(
@@ -140,7 +149,10 @@ void main() {
       );
 
       // Verifica resposta final formulada
-      expect(assistantMessage.content, equals('Criei a Runa de Fogo Antiga e a conectei à Montanha Sagrada com sucesso.'));
+      expect(
+          assistantMessage.content,
+          equals(
+              'Criei a Runa de Fogo Antiga e a conectei à Montanha Sagrada com sucesso.'));
       // Verifica que todas as tool calls de todos os turnos foram registradas factualmente
       expect(assistantMessage.toolCalls.length, equals(3));
 

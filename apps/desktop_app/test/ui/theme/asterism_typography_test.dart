@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Valida que AsterismTokens configura Inter e JetBrains Mono no ThemeData',
+  testWidgets(
+      'Valida que AsterismTokens configura Inter e JetBrains Mono no ThemeData',
       (tester) async {
     final darkTheme = AsterismTokens.buildTheme(Brightness.dark);
     final lightTheme = AsterismTokens.buildTheme(Brightness.light);

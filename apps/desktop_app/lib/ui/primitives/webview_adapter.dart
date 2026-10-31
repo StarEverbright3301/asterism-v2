@@ -21,7 +21,10 @@ abstract class AsterismWebviewAdapter {
 
   /// Fábrica que seleciona o adaptador correto baseado na plataforma e ambiente de execução.
   static AsterismWebviewAdapter create({bool forceHeadless = false}) {
-    if (forceHeadless || kIsWeb || !Platform.isWindows || Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (forceHeadless ||
+        kIsWeb ||
+        !Platform.isWindows ||
+        Platform.environment.containsKey('FLUTTER_TEST')) {
       return HeadlessWebviewAdapter();
     }
     return WindowsWebviewAdapter();
@@ -31,7 +34,8 @@ abstract class AsterismWebviewAdapter {
 /// Implementação real do Edge WebView2 para ambiente Desktop Windows.
 class WindowsWebviewAdapter implements AsterismWebviewAdapter {
   final WebviewController _controller = WebviewController();
-  final StreamController<String> _messageController = StreamController<String>.broadcast();
+  final StreamController<String> _messageController =
+      StreamController<String>.broadcast();
   StreamSubscription? _webMessageSub;
   bool _isReady = false;
 
@@ -84,11 +88,13 @@ class WindowsWebviewAdapter implements AsterismWebviewAdapter {
   }
 
   String _buildSandboxedHtml(String userHtml) {
-    const scriptTag = '<script>\n${AsterismJsBridge.injectionScript}\n</script>';
+    const scriptTag =
+        '<script>\n${AsterismJsBridge.injectionScript}\n</script>';
     if (userHtml.contains('</head>')) {
       return userHtml.replaceFirst('</head>', '$scriptTag\n</head>');
     } else if (userHtml.contains('<html>')) {
-      return userHtml.replaceFirst('<html>', '<html>\n<head>\n$scriptTag\n</head>');
+      return userHtml.replaceFirst(
+          '<html>', '<html>\n<head>\n$scriptTag\n</head>');
     } else {
       return '<!DOCTYPE html>\n<html>\n<head>\n$scriptTag\n</head>\n<body>\n$userHtml\n</body>\n</html>';
     }
@@ -97,7 +103,8 @@ class WindowsWebviewAdapter implements AsterismWebviewAdapter {
 
 /// Implementação Headless do WebView para testes determinísticos de widget e fallback sem GPU.
 class HeadlessWebviewAdapter implements AsterismWebviewAdapter {
-  final StreamController<String> _messageController = StreamController<String>.broadcast();
+  final StreamController<String> _messageController =
+      StreamController<String>.broadcast();
   final List<String> executedScripts = [];
   String _currentHtml = '';
   bool _isReady = false;
@@ -131,7 +138,8 @@ class HeadlessWebviewAdapter implements AsterismWebviewAdapter {
   @override
   Widget buildWidget(BuildContext context, {required String panelId}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? const Color(0xFFE5E7EB) : const Color(0xFF1F2937);
+    final textColor =
+        isDark ? const Color(0xFFE5E7EB) : const Color(0xFF1F2937);
 
     return Container(
       key: Key('html_sandbox_webview_host_$panelId'),
@@ -153,14 +161,18 @@ class HeadlessWebviewAdapter implements AsterismWebviewAdapter {
                   style: TextStyle(
                     fontSize: 11.0,
                     fontWeight: FontWeight.w500,
-                    color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280),
+                    color: isDark
+                        ? const Color(0xFF9CA3AF)
+                        : const Color(0xFF6B7280),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12.0),
             Text(
-              _currentHtml.isEmpty ? '<div>Sandbox HTML Vazio</div>' : _currentHtml,
+              _currentHtml.isEmpty
+                  ? '<div>Sandbox HTML Vazio</div>'
+                  : _currentHtml,
               style: TextStyle(
                 fontSize: 12.0,
                 fontFamily: 'monospace',
