@@ -6,6 +6,34 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ---
 
+## [0.9.0+9] - 2026-10-31 — Milestone 8: View de Configurações Completa, Cofre BYOK Mascarado & Manutenção SQLite VACUUM (#23)
+
+Nono release do Asterism 2.0, entregando a view dedicada de Configurações em duas colunas (`SettingsWorkspaceView` — Página 3 do molde *Asterism Core — Workspace Shell*) com 4 categorias integradas ao runtime real: **Geral e Agente**, **Aparência** (Dark/Light em tempo real), **Modelos BYOK** (cofre isolado em `~/.asterism/credentials.json` com máscara `sk-...` e zero vazamento em `acp_config.json`) e **Banco e armazenamento** (manutenção `VACUUM` + `PRAGMA wal_checkpoint(TRUNCATE)` pausando watchers sem `SQLITE_BUSY`, gerenciamento de Snapshots e exportação JSON).
+
+#### Adicionado
+- **Fatia 8.1 — `SettingsWorkspaceView` em 2 Colunas & Aba `Geral e Agente` (`apps/desktop_app/lib/ui/settings/settings_workspace_view.dart`, `shell_scaffold.dart` e `acp_settings_dialog.dart` — #23):**
+  - Layout em 2 colunas fiel à Página 3 do molde: menu lateral de `240px` com botão `← Voltar ao workspace`, busca local instantânea (`Buscar configurações...`) e as 4 categorias (`⚙ Geral e Agente`, `◐ Aparência`, `⬡ Modelos BYOK`, `▤ Banco e armazenamento`) + área de conteúdo com cabeçalho breadcrumb (`Configurações / <Categoria Ativa>`).
+  - Acionamento direto pelo rodapé `Configurações & Perfil` da `NodeExplorerSidebar`, pela pílula `⚙ Configurações` na `WorkspaceTaskbar` e pelo atalho **"Abrir painel completo"** no `AcpSettingsDialog`.
+  - **Aba 1 (`Geral e Agente`):**
+    - Seção **NOVAS THREADS DO AGENTE:** seletor do Agente padrão (`Built-in`, `Ollama Local`, `Claude Code CLI`, `Gemini CLI`, `Codex CLI`, `BYOK HTTP`) com botão **"Auto-Detectar no PC"**, input de modelo customizado + chips rápidos (`claude-opus-4-7`, `gpt-5.3-codex`, `gemini-2.5-pro`, `llama-3.3-70b-local`), pílulas segmentadas de Esforço de Raciocínio (`Baixo`, `Médio`, `Alto`, `Extra alto`), Permissões padrão (`Acesso total`, `Perguntar antes`, `Somente leitura`) e toggle funcional **"Confirmar antes de aplicar diff no grafo"** (`confirmBeforeApplyDiff`) persistido em `acp_config.json` e respeitado no `ChatDrawer`.
+    - Seção **ORGANIZAÇÃO:** seletor de pasta padrão para novos nós (`folder:Personagens`, `folder:Facções`, `folder:Locais`, `folder:Cenas`, `folder:Notas`) e toggle de auto-layout do grafo (`autoLayoutGraphOnCreate`).
+- **Fatia 8.2 — Aba `Aparência` (Dark/Light Real-Time) & Aba `Modelos BYOK` com Cofre Isolado (`settings_workspace_view.dart` — #23):**
+  - **Aba 2 (`Aparência`):** Alternância reativa imediata entre **Escuro** (`#09090B`, surface `#18181B`, acento âmbar `#F59E0B`) e **Claro** (`#FAFAFA`, surface `#FFFFFF`, acento âmbar `#D97706`) refletida instantaneamente em toda a moldura do `AsterismApp`, além de indicador de tipografia ativa (`Geist Sans · Geist Mono · 13px`).
+  - **Aba 3 (`Modelos BYOK`):** Gerenciamento de credenciais para **OpenAI API Key**, **Anthropic API Key**, **Google Gemini API Key** e **Endpoint Ollama Local** (`http://127.0.0.1:11434`), com exibição mascarada (`AcpCredentials.maskKey`, ex.: `sk-...9f4a`), botão Mostrar/Ocultar e gravação exclusiva em `~/.asterism/credentials.json` via `AcpCredentialsStore` (garantindo que `acp_config.json` jamás armazene chaves secretas em texto puro).
+- **Fatia 8.3 — Aba `Banco e armazenamento`: `VACUUM` Seguro Pausando Watchers, Snapshots & Exportação JSON (`settings_workspace_view.dart` — #23):**
+  - **Aba 4 (`Banco e armazenamento`):** Cartão de diagnóstico do arquivo `.asterism.db` ativo (`SQLite 3 · WAL · FTS5`, caminho completo, tamanho em bytes/KB e contadores de nós e schemas), botão **"Compactar banco (VACUUM)"** que executa `PRAGMA wal_checkpoint(TRUNCATE); VACUUM;` via `WorkspaceManager.compactActiveWorkspace()` / `repository.compactDatabase()` sem disparar `SQLITE_BUSY` com streams ativas, criação e restauração de Snapshots nomeados (`state.create_snapshot`, `state.list_snapshots`, `state.restore_snapshot`) e exportação integral do mundo em JSON.
+
+#### Testes e Qualidade
+- Suíte completa de testes expandida para **142 testes automatizados** com 100% de aprovação nos 4 pacotes do monorepo:
+  - `packages/cli_protocol`: 16/16 testes unitários.
+  - `packages/core_engine`: 67/67 testes.
+  - `tools/asterism_cli`: 8/8 testes E2E.
+  - `apps/desktop_app`: 51/51 testes (incluindo os 5 novos testes de widget e integração em `settings_workspace_view_test.dart` validando navegação pelas 4 abas, persistência em `acp_config.json`, alternância Dark/Light em tempo real, isolamento estrito de chaves BYOK em `credentials.json` com máscara `sk-...` e manutenção SQLite `VACUUM` + Snapshots + Exportação JSON).
+- Análise estática limpa com 0 avisos e 0 erros no `dart analyze .`.
+- Formatação de código 100% aderente às diretrizes oficiais com `dart format`.
+
+---
+
 ## [0.8.0+8] - 2026-10-31 — Milestone 7: Workspace Shell Chrome, Manipulação Direta & Time Machine FK Guard (#22)
 
 Oitavo release do Asterism 2.0, entregando a moldura completa de sistema operacional maleável (*Workspace Shell Chrome*) em conformidade com o design system OKLCH (`AsterismTokens`), autonomia humana via diálogos de manipulação direta (criação de nós, schemas e views sem depender de um agente ACP ativo) e a máquina do tempo interativa (`Time Machine`) com reversão LIFO sequencial (`revertToEvent`) e reversão cirúrgica (`cherryPickRevertEvent`) protegida por guarda de integridade referencial (*FK Guard*).

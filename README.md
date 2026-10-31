@@ -162,14 +162,39 @@ O Asterism 2.0 substitui layouts rígidos e pré-fabricados por uma árvore JSON
 
 ---
 
+## 🏛️ Runtime Local, Persistência `.asterism.db` (WAL), Shell Chrome & Settings (Milestones 6, 7 & 8)
+
+### 1. Scanner de Runtime no PC, Persistência SQLite WAL & `WelcomeHubView` (Milestone 6 — #21)
+- **Auto-Detecção de Runtimes (`AcpRuntimeScanner`):** Inspeciona o PC em busca do daemon local do Ollama (`127.0.0.1:11434/api/tags`), binários CLI no `PATH` via `PATHEXT` (`gemini`, `claude`, `codex`, `ollama`) sem janelas piscando (*CMD flash*, `runInShell: false`) e chaves BYOK, selecionando automaticamente o melhor runtime disponível.
+- **Transportes Nativos (`OllamaAcpTransport` & `ByokHttpAcpTransport`):** Suporte a *Structured Outputs* JSON Schema e streaming NDJSON assíncrono para modelos locais no Ollama, além de chamadas REST HTTPS diretas para Gemini, OpenAI e Anthropic com chaves isoladas em `~/.asterism/credentials.json`.
+- **`WorkspaceManager` & Modo SQLite WAL:** Persistência real em arquivos `.asterism.db` com `PRAGMA journal_mode = WAL;`, `PRAGMA synchronous = NORMAL;`, protocolo de *Hot-Swap* seguro no Windows (`PRAGMA wal_checkpoint(TRUNCATE)` antes de fechar o arquivo) e 4 *Starter Presets* pré-populados (*Escritor de Fantasia*, *Mestre de RPG*, *Pesquisador de Lore*, *Sistema de Magia*).
+- **`WelcomeHubView` & `AsterismTokens`:** Tela inicial no *Zero-State* com ações de criação/abertura/importação de mundos, grade 2x2 de *Starter Presets*, lista de mundos recentes e rodapé de status do runtime ACP.
+
+### 2. Workspace Shell Chrome, Manipulação Direta & `Time Machine` com FK Guard (Milestone 7 — #22)
+- **Moldura Completa do Sistema Operacional Maleável:**
+  - `AsterismTopBar` (`40px`): Marca Asterism, seletor de mundo ativo, gatilho da paleta de comandos global (`Ctrl+K`), pílula IPC (`ws://127.0.0.1:42100 · WAL`), alternador Dark/Light e botão da gaveta do Agente (`Ctrl+J`).
+  - `NodeExplorerSidebar` (`248px`): Árvore reativa de pastas derivadas de tags `folder:<Nome>` com contadores, rodapé de métricas (`schemas`, `views`, `event_log`), botões de criação rápida (`＋ Nó`, `＋ Schema`) e botão `Configurações & Perfil`.
+  - `WorkspaceTaskbar` (`38px`) & `WorkspaceStatusBar` (`26px`): Pílulas de janelas abertas na view ativa, controles de preset de layout (`Split`, `Grid`, `Focus`) e telemetria inferior em tempo real.
+- **Autonomia Humana (Manipulação Direta sem Agente):** Diálogos `QuickNodeDialog`, `QuickSchemaDialog` e `QuickViewManagerDialog`, além do card flutuante `PREVIEW` no `GraphCanvasPrimitive` com ações rápidas **Abrir no Editor** e **＋ Conectar**.
+- **`Time Machine` com Guarda de Integridade Referencial (*FK Guard*):** Popover no `FloatingUtilityDock` conectado ao `EventSourcingManager` com dois modos de reversão: **Rollback até este ponto (`revertToEvent`)** em ordem estrita `LIFO` e **Reversão cirúrgica (`cherryPickRevertEvent`)** que verifica dependências (`FK Guard`) antes de desfazer eventos isolados.
+
+### 3. `SettingsWorkspaceView`, Cofre BYOK Mascarado & Manutenção SQLite `VACUUM` (Milestone 8 — #23)
+- **View de Configurações em 2 Colunas (`SettingsWorkspaceView`):** Menu lateral de `240px` com busca instantânea e 4 abas integradas ao runtime real:
+  1. **`⚙ Geral e Agente`:** Escolha do provedor ACP padrão, auto-detecção no PC, chips de modelo, esforço de raciocínio (`Baixo`, `Médio`, `Alto`, `Extra alto`), permissões, toggle **"Confirmar antes de aplicar diff no grafo"** (`confirmBeforeApplyDiff`) e pasta padrão de organização (`folder:*`).
+  2. **`◐ Aparência`:** Alternância em tempo real entre os temas **Escuro** (`#09090B`) e **Claro** (`#FAFAFA`) com tokens OKLCH (`AsterismTokens`).
+  3. **`⬡ Modelos BYOK`:** Cofre de chaves (`OpenAI`, `Anthropic`, `Google Gemini` e endpoint `Ollama`) gravado exclusivamente em `~/.asterism/credentials.json` com máscara visual (`sk-...`) e zero vazamento em `acp_config.json`.
+  4. **`▤ Banco e armazenamento`:** Diagnóstico do arquivo `.asterism.db` ativo, compactação segura (`PRAGMA wal_checkpoint(TRUNCATE); VACUUM;`) sem conflito `SQLITE_BUSY`, criação/restauração de Snapshots nomeados e exportação completa do grafo em JSON.
+
+---
+
 ## 🧪 Qualidade de Software & Testes
 
 O monorepo é integralmente coberto por testes automatizados executados de ponta a ponta:
-- **Suíte Total:** **111 testes automatizados** (100% de aprovação).
+- **Suíte Total:** **142 testes automatizados** (100% de aprovação).
   - `packages/cli_protocol`: 16 testes (DTOs, envelopes, validação, nós de layout e telemetria visual).
-  - `packages/core_engine`: 50 testes (banco SQLite, integridade referencial, streams reativas, event sourcing, despachante IPC, encoder PNG anotado, configuração `AcpCliConfig`/`CliSubprocessAcpTransport` e controlador ACP ontológico com Loop Obrigatório de Visão e caso Kyralin).
+  - `packages/core_engine`: 67 testes (banco SQLite WAL, integridade referencial, streams reativas, event sourcing e `Time Machine` com FK Guard, despachante IPC, encoder PNG anotado, scanner de runtime local, transportes CLI/Ollama/BYOK, `WorkspaceManager` com hot-swap e controlador ACP ontológico com Loop Obrigatório de Visão).
   - `tools/asterism_cli`: 8 testes E2E (handshake WebSocket real, códigos POSIX, montagem de HTML e captura `inspect screenshot --annotate` via IPC).
-  - `apps/desktop_app`: 37 testes (shell zero-state, inicialização automática do runtime ACP, modal `AcpSettingsDialog`, barra rica do composer com `+`/`@`/`/`/query/modelo/raciocínio, layout recursivo, todas as 8 primitivas visuais, `WorkspaceSelectionScope`, overlay de inspeção e chat ACP E2E).
+  - `apps/desktop_app`: 51 testes (shell zero-state, `WelcomeHubView`, `WorkspaceShellChrome`, manipulação direta sem agente, paleta `Ctrl+K`, `Time Machine` popover, `SettingsWorkspaceView` com 4 abas/BYOK/VACUUM, barra rica do composer com `+`/`@`/`/`/query/modelo/raciocínio, layout recursivo e todas as 8 primitivas visuais).
 - **Análise Estática:** 0 avisos e 0 erros via `dart analyze .`.
 - **Formatação:** 100% conforme o guia oficial do Dart (`dart format`).
 
@@ -182,6 +207,9 @@ O monorepo é integralmente coberto por testes automatizados executados de ponta
 - [x] **M3: Motor de Layout & html_sandbox (v0.3):** Renderizador recursivo JSON-to-Widget + Editor Markdown + WebView com bridge JS.
 - [x] **M4: Olhos do Agente (Visão) & ACP (v0.4):** Captura anotada da GPU com `RepaintBoundary` + telemetria de overflow + integração de chat ACP ontológico.
 - [x] **M5: Primitivas Espaciais & Grafos (v0.5):** Mapas fractais 2D (`SpatialCanvas`), grafos relacionais (`GraphCanvas`), linhas do tempo (`AxisTrack`), `WorkspaceSelectionScope` e suporte a glifos SVG (caso "Kyralin").
+- [x] **M6: Runtime Local, Persistência `.asterism.db` (WAL) & Welcome Hub (v0.7):** Scanner de runtimes no PC, transportes Ollama/BYOK, `WorkspaceManager` com hot-swap em SQLite WAL e `WelcomeHubView` (#21).
+- [x] **M7: Workspace Shell Chrome, Manipulação Direta & Time Machine (v0.8):** TopBar `40px`, Paleta `Ctrl+K`, Sidebar `248px`, Taskbar `38px`, StatusBar `26px`, diálogos CRUD sem agente e `Time Machine` com FK Guard (#22).
+- [x] **M8: View de Configurações Completa, BYOK & Manutenção SQLite (v0.9):** `SettingsWorkspaceView` em 2 colunas com 4 abas, tema Dark/Light em tempo real, cofre BYOK mascarado em `credentials.json` e `VACUUM` seguro (#23).
 
 ---
 

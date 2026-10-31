@@ -29,6 +29,9 @@ class AsterismApp extends StatefulWidget {
   final IpcCommandDispatcher? dispatcher;
   final AcpAgentController? acpController;
   final WorkspaceManager? workspaceManager;
+  final AcpCliConfigStore? configStore;
+  final AcpCredentialsStore? credentialsStore;
+  final ThemeMode initialThemeMode;
   final bool enableIpcServer;
   final bool usePersistentStorage;
   final bool autoScanRuntimes;
@@ -40,6 +43,9 @@ class AsterismApp extends StatefulWidget {
     this.dispatcher,
     this.acpController,
     this.workspaceManager,
+    this.configStore,
+    this.credentialsStore,
+    this.initialThemeMode = ThemeMode.dark,
     this.enableIpcServer = false,
     this.usePersistentStorage = false,
     this.autoScanRuntimes = false,
@@ -59,12 +65,14 @@ class _AsterismAppState extends State<AsterismApp> {
   AcpAgentController? _ownedAcpController;
   WorkspaceManager? _workspaceManager;
   WorkspaceManager? _ownedWorkspaceManager;
+  late ThemeMode _themeMode;
   final WorkspaceSelectionController _selectionController =
       WorkspaceSelectionController();
 
   @override
   void initState() {
     super.initState();
+    _themeMode = widget.initialThemeMode;
     _initRuntimeSynchronously();
     if (widget.autoScanRuntimes) {
       unawaited(_autoScanAndConfigureRuntimes());
@@ -105,12 +113,14 @@ class _AsterismAppState extends State<AsterismApp> {
 
       _repository = repo;
       _dispatcher = dispatcher;
+      final store = widget.configStore ?? AcpCliConfigStore();
       final initialConfig = widget.usePersistentStorage
-          ? AcpCliConfigStore().loadSync()
+          ? store.loadSync()
           : const AcpCliConfig.builtin();
       final controller = AcpAgentController(
         dispatcher: dispatcher,
         config: initialConfig,
+        credentialsStore: widget.credentialsStore,
       );
       _ownedAcpController = controller;
       _acpController = controller;
@@ -134,7 +144,10 @@ class _AsterismAppState extends State<AsterismApp> {
     }
 
     if (_acpController == null && _dispatcher != null) {
-      final controller = AcpAgentController(dispatcher: _dispatcher!);
+      final controller = AcpAgentController(
+        dispatcher: _dispatcher!,
+        credentialsStore: widget.credentialsStore,
+      );
       _ownedAcpController = controller;
       _acpController = controller;
     }
@@ -146,7 +159,7 @@ class _AsterismAppState extends State<AsterismApp> {
     try {
       final scan = await controller.scanRuntimes();
       if (!mounted) return;
-      final store = AcpCliConfigStore();
+      final store = widget.configStore ?? AcpCliConfigStore();
       if (!store.hasSavedConfig) {
         final best = scan.selectBestDefaultConfig(
           existingConfig: controller.config,
@@ -169,6 +182,7 @@ class _AsterismAppState extends State<AsterismApp> {
     final nextController = AcpAgentController(
       dispatcher: session.dispatcher,
       config: preservedConfig,
+      credentialsStore: widget.credentialsStore,
     );
     _ownedAcpController = nextController;
 
@@ -192,6 +206,13 @@ class _AsterismAppState extends State<AsterismApp> {
         _startBackgroundIpcServer(session.repository, session.eventSourcing),
       );
     }
+  }
+
+  void _handleThemeModeChanged(ThemeMode nextMode) {
+    if (_themeMode == nextMode) return;
+    setState(() {
+      _themeMode = nextMode;
+    });
   }
 
   SqliteEngine _createDefaultEngine() {
@@ -259,7 +280,7 @@ class _AsterismAppState extends State<AsterismApp> {
     return MaterialApp(
       title: 'Asterism',
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
+      themeMode: _themeMode,
       theme: AsterismTokens.buildTheme(Brightness.light),
       darkTheme: AsterismTokens.buildTheme(Brightness.dark),
       home: WorkspaceSelectionScope(
@@ -269,6 +290,10 @@ class _AsterismAppState extends State<AsterismApp> {
           dispatcher: _dispatcher,
           acpController: _acpController,
           workspaceManager: _workspaceManager,
+          configStore: widget.configStore,
+          credentialsStore: widget.credentialsStore,
+          currentThemeMode: _themeMode,
+          onThemeModeChanged: _handleThemeModeChanged,
           onWorkspaceSessionChanged: _handleWorkspaceSessionChanged,
         ),
       ),

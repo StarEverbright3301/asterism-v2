@@ -19,6 +19,7 @@ class ChatDrawer extends StatelessWidget {
   final VoidCallback onToggle;
   final Widget? content;
   final AcpAgentController? acpController;
+  final VoidCallback? onOpenFullSettings;
 
   static const double collapsedWidth = 48.0;
   static const double expandedWidth = 360.0;
@@ -29,6 +30,7 @@ class ChatDrawer extends StatelessWidget {
     required this.onToggle,
     this.content,
     this.acpController,
+    this.onOpenFullSettings,
   });
 
   void _openSettingsDialog(BuildContext context) {
@@ -36,7 +38,10 @@ class ChatDrawer extends StatelessWidget {
     if (controller == null) return;
     showDialog<AcpCliConfig>(
       context: context,
-      builder: (_) => AcpSettingsDialog(controller: controller),
+      builder: (_) => AcpSettingsDialog(
+        controller: controller,
+        onOpenFullSettings: onOpenFullSettings,
+      ),
     );
   }
 
