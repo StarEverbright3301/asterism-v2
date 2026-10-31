@@ -6,12 +6,14 @@ class AcpSettingsDialog extends StatefulWidget {
   final AcpAgentController controller;
   final AcpCliConfigStore? configStore;
   final AcpRuntimeScanner? runtimeScanner;
+  final VoidCallback? onOpenFullSettings;
 
   const AcpSettingsDialog({
     super.key,
     required this.controller,
     this.configStore,
     this.runtimeScanner,
+    this.onOpenFullSettings,
   });
 
   @override
@@ -377,6 +379,21 @@ class _AcpSettingsDialogState extends State<AcpSettingsDialog> {
                           icon: const Icon(Icons.radar, size: 15.0),
                           label: const Text('Auto-Detectar no PC'),
                         ),
+                        if (widget.onOpenFullSettings != null)
+                          TextButton(
+                            key: const Key('acp_open_full_settings_button'),
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              widget.onOpenFullSettings?.call();
+                            },
+                            child: const Text('Abrir Configurações Completas'),
+                          )
+                        else
+                          TextButton(
+                            key: const Key('acp_open_full_settings_button'),
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Abrir Configurações Completas'),
+                          ),
                       ],
                     ),
                   ),

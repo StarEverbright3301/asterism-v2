@@ -5,10 +5,10 @@ import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'acp_settings_dialog.dart';
 import 'chat_drawer.dart';
 import 'dialogs/quick_entity_dialogs.dart';
 import 'layout/workspace_selection_scope.dart';
+import 'settings/settings_workspace_view.dart';
 import 'shell/asterism_top_bar.dart';
 import 'shell/command_palette_dialog.dart';
 import 'shell/floating_utility_dock.dart';
@@ -31,6 +31,10 @@ class ShellScaffold extends StatefulWidget {
   final IpcCommandDispatcher? dispatcher;
   final AcpAgentController? acpController;
   final WorkspaceManager? workspaceManager;
+  final AcpCliConfigStore? configStore;
+  final AcpCredentialsStore? credentialsStore;
+  final ThemeMode currentThemeMode;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<ActiveWorkspaceSession>? onWorkspaceSessionChanged;
 
   const ShellScaffold({
@@ -43,6 +47,10 @@ class ShellScaffold extends StatefulWidget {
     this.dispatcher,
     this.acpController,
     this.workspaceManager,
+    this.configStore,
+    this.credentialsStore,
+    this.currentThemeMode = ThemeMode.dark,
+    this.onThemeModeChanged,
     this.onWorkspaceSessionChanged,
   });
 
@@ -55,6 +63,7 @@ class _ShellScaffoldState extends State<ShellScaffold> {
   late bool _isExplorerOpen;
   bool _hasExplicitExplorerOverride = false;
   bool _showWelcomeHubOverlay = false;
+  bool _showSettingsView = false;
 
   GraphRepository? _sessionRepository;
   IpcCommandDispatcher? _sessionDispatcher;
@@ -62,10 +71,12 @@ class _ShellScaffoldState extends State<ShellScaffold> {
 
   List<NodeEntity> _allNodes = const [];
   ViewDefinition? _activeView;
+  AcpCliConfig _currentConfig = const AcpCliConfig.builtin();
 
   StreamSubscription<List<NodeEntity>>? _nodesSub;
   StreamSubscription<ViewDefinition?>? _viewSub;
   StreamSubscription<ActiveWorkspaceSession?>? _managerSub;
+  StreamSubscription<AcpCliConfig>? _configSub;
 
   final WorkspaceSelectionController _fallbackSelectionController =
       WorkspaceSelectionController();
@@ -88,6 +99,7 @@ class _ShellScaffoldState extends State<ShellScaffold> {
     _isExplorerOpen = widget.initialExplorerOpen;
     _bindWorkspaceManager();
     _subscribeToRepository();
+    _subscribeToAcpConfig();
   }
 
   @override
@@ -105,6 +117,10 @@ class _ShellScaffoldState extends State<ShellScaffold> {
       }
       _subscribeToRepository();
     }
+    if (oldWidget.acpController != widget.acpController) {
+      _configSub?.cancel();
+      _subscribeToAcpConfig();
+    }
   }
 
   @override
@@ -112,8 +128,24 @@ class _ShellScaffoldState extends State<ShellScaffold> {
     _nodesSub?.cancel();
     _viewSub?.cancel();
     _managerSub?.cancel();
+    _configSub?.cancel();
     _fallbackSelectionController.dispose();
     super.dispose();
+  }
+
+  void _subscribeToAcpConfig() {
+    final controller = widget.acpController;
+    if (controller == null) {
+      _currentConfig = const AcpCliConfig.builtin();
+      return;
+    }
+    _currentConfig = controller.config;
+    _configSub = controller.configStream.listen((cfg) {
+      if (!mounted) return;
+      setState(() {
+        _currentConfig = cfg;
+      });
+    });
   }
 
   void _bindWorkspaceManager() {
@@ -134,6 +166,7 @@ class _ShellScaffoldState extends State<ShellScaffold> {
         _sessionDispatcher = session?.dispatcher;
         _activeWorldName = session?.name;
         _showWelcomeHubOverlay = false;
+        _showSettingsView = false;
       });
       _subscribeToRepository();
     });
@@ -194,6 +227,7 @@ class _ShellScaffoldState extends State<ShellScaffold> {
       _sessionDispatcher = session.dispatcher;
       _activeWorldName = session.name;
       _showWelcomeHubOverlay = false;
+      _showSettingsView = false;
     });
     _subscribeToRepository();
     widget.onWorkspaceSessionChanged?.call(session);
@@ -212,24 +246,10 @@ class _ShellScaffoldState extends State<ShellScaffold> {
     });
   }
 
-  void _openSettingsDialog(BuildContext innerContext) {
-    final controller = widget.acpController;
-    if (controller != null) {
-      showDialog<AcpCliConfig>(
-        context: innerContext,
-        builder: (_) => AcpSettingsDialog(controller: controller),
-      );
-      return;
-    }
-
-    final dispatcher = _effectiveDispatcher;
-    if (dispatcher != null) {
-      final tempController = AcpAgentController(dispatcher: dispatcher);
-      showDialog<AcpCliConfig>(
-        context: innerContext,
-        builder: (_) => AcpSettingsDialog(controller: tempController),
-      );
-    }
+  void _openSettingsWorkspaceView() {
+    setState(() {
+      _showSettingsView = true;
+    });
   }
 
   void _openCommandPalette(BuildContext innerContext) {
@@ -241,13 +261,15 @@ class _ShellScaffoldState extends State<ShellScaffold> {
         acpController: widget.acpController,
         onGoWelcomeHub: () {
           setState(() {
+            _showSettingsView = false;
             _showWelcomeHubOverlay = true;
           });
         },
-        onOpenSettings: () => _openSettingsDialog(innerContext),
+        onOpenSettings: _openSettingsWorkspaceView,
         onNodeSelected: (nodeId) {
           WorkspaceSelectionScope.readOf(innerContext)?.selectNode(nodeId);
           setState(() {
+            _showSettingsView = false;
             _showWelcomeHubOverlay = false;
           });
         },
@@ -387,6 +409,7 @@ class _ShellScaffoldState extends State<ShellScaffold> {
                               _openCommandPalette(scopedContext),
                           onGoWelcomeHub: () {
                             setState(() {
+                              _showSettingsView = false;
                               _showWelcomeHubOverlay = true;
                             });
                           },
@@ -395,100 +418,127 @@ class _ShellScaffoldState extends State<ShellScaffold> {
                           onWorkspaceSessionChanged: _handleSessionChanged,
                         ),
                         Expanded(
-                          child: Row(
-                            children: [
-                              if (showExplorer)
-                                NodeExplorerSidebar(
+                          child: _showSettingsView
+                              ? SettingsWorkspaceView(
+                                  acpController: widget.acpController,
                                   repository: _effectiveRepository,
                                   dispatcher: _effectiveDispatcher,
                                   workspaceManager: widget.workspaceManager,
-                                  onOpenSettings: () =>
-                                      _openSettingsDialog(scopedContext),
-                                  onNodeActivated: (_) {
-                                    if (_showWelcomeHubOverlay) {
-                                      setState(() {
-                                        _showWelcomeHubOverlay = false;
-                                      });
-                                    }
+                                  configStore: widget.configStore,
+                                  credentialsStore: widget.credentialsStore,
+                                  currentThemeMode: widget.currentThemeMode,
+                                  onThemeModeChanged: widget.onThemeModeChanged,
+                                  onClose: () {
+                                    setState(() {
+                                      _showSettingsView = false;
+                                    });
                                   },
-                                ),
-                              Expanded(
-                                child: Stack(
+                                )
+                              : Row(
                                   children: [
-                                    Positioned.fill(
-                                      child: WorkspaceCanvas(
+                                    if (showExplorer)
+                                      NodeExplorerSidebar(
                                         repository: _effectiveRepository,
                                         dispatcher: _effectiveDispatcher,
                                         workspaceManager:
                                             widget.workspaceManager,
-                                        onWorkspaceSessionChanged:
-                                            _handleSessionChanged,
-                                        child: _showWelcomeHubOverlay
-                                            ? WelcomeHubView(
-                                                workspaceManager:
-                                                    widget.workspaceManager,
+                                        groupNodesByFolder:
+                                            _currentConfig.groupNodesByFolder,
+                                        onOpenSettings:
+                                            _openSettingsWorkspaceView,
+                                        onNodeActivated: (_) {
+                                          if (_showWelcomeHubOverlay) {
+                                            setState(() {
+                                              _showWelcomeHubOverlay = false;
+                                            });
+                                          }
+                                        },
+                                      ),
+                                    Expanded(
+                                      child: Stack(
+                                        children: [
+                                          Positioned.fill(
+                                            child: WorkspaceCanvas(
+                                              repository: _effectiveRepository,
+                                              dispatcher: _effectiveDispatcher,
+                                              workspaceManager:
+                                                  widget.workspaceManager,
+                                              onWorkspaceSessionChanged:
+                                                  _handleSessionChanged,
+                                              child: _showWelcomeHubOverlay
+                                                  ? WelcomeHubView(
+                                                      workspaceManager: widget
+                                                          .workspaceManager,
+                                                      repository:
+                                                          _effectiveRepository,
+                                                      dispatcher:
+                                                          _effectiveDispatcher,
+                                                      onSessionActivated:
+                                                          _handleSessionChanged,
+                                                    )
+                                                  : widget.canvasChild,
+                                            ),
+                                          ),
+                                          Positioned(
+                                            left: 12.0,
+                                            right: 12.0,
+                                            bottom: 10.0,
+                                            child: Center(
+                                              child: FloatingUtilityDock(
                                                 repository:
                                                     _effectiveRepository,
                                                 dispatcher:
                                                     _effectiveDispatcher,
-                                                onSessionActivated:
-                                                    _handleSessionChanged,
-                                              )
-                                            : widget.canvasChild,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    Positioned(
-                                      left: 12.0,
-                                      right: 12.0,
-                                      bottom: 10.0,
-                                      child: Center(
-                                        child: FloatingUtilityDock(
-                                          repository: _effectiveRepository,
-                                          dispatcher: _effectiveDispatcher,
-                                        ),
-                                      ),
+                                    ChatDrawer(
+                                      isOpen: _isDrawerOpen,
+                                      onToggle: _toggleDrawer,
+                                      content: widget.drawerContent,
+                                      acpController: widget.acpController,
+                                      onOpenFullSettings:
+                                          _openSettingsWorkspaceView,
                                     ),
                                   ],
                                 ),
-                              ),
-                              ChatDrawer(
-                                isOpen: _isDrawerOpen,
-                                onToggle: _toggleDrawer,
-                                content: widget.drawerContent,
-                                acpController: widget.acpController,
-                              ),
-                            ],
+                        ),
+                        if (_currentConfig.dockedWindowsInBar)
+                          WorkspaceTaskbar(
+                            isWelcomeHubActive: isWelcomeHubActive,
+                            isAgentOpen: _isDrawerOpen,
+                            selectedNode: selectedNode,
+                            onSelectWelcomeTab: () {
+                              setState(() {
+                                _showSettingsView = false;
+                                _showWelcomeHubOverlay =
+                                    !_showWelcomeHubOverlay;
+                              });
+                            },
+                            onSelectAgentTab: _toggleDrawer,
+                            onSelectVisualizerTab: () async {
+                              setState(() {
+                                _showSettingsView = false;
+                                _showWelcomeHubOverlay = false;
+                              });
+                              if (_activeView == null &&
+                                  _effectiveRepository != null) {
+                                await _resetDefaultLayout();
+                              }
+                            },
+                            onNewWindowTap: () {
+                              showDialog<NodeEntity>(
+                                context: scopedContext,
+                                builder: (_) => QuickNodeDialog(
+                                  repository: _effectiveRepository,
+                                  dispatcher: _effectiveDispatcher,
+                                ),
+                              );
+                            },
                           ),
-                        ),
-                        WorkspaceTaskbar(
-                          isWelcomeHubActive: isWelcomeHubActive,
-                          isAgentOpen: _isDrawerOpen,
-                          selectedNode: selectedNode,
-                          onSelectWelcomeTab: () {
-                            setState(() {
-                              _showWelcomeHubOverlay = !_showWelcomeHubOverlay;
-                            });
-                          },
-                          onSelectAgentTab: _toggleDrawer,
-                          onSelectVisualizerTab: () async {
-                            setState(() {
-                              _showWelcomeHubOverlay = false;
-                            });
-                            if (_activeView == null &&
-                                _effectiveRepository != null) {
-                              await _resetDefaultLayout();
-                            }
-                          },
-                          onNewWindowTap: () {
-                            showDialog<NodeEntity>(
-                              context: scopedContext,
-                              builder: (_) => QuickNodeDialog(
-                                repository: _effectiveRepository,
-                                dispatcher: _effectiveDispatcher,
-                              ),
-                            );
-                          },
-                        ),
                         WorkspaceStatusBar(
                           acpController: widget.acpController,
                           nodeCount: _allNodes.length,
