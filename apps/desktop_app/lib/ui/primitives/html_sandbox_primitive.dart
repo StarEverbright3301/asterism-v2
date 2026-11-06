@@ -5,9 +5,10 @@ import 'package:core_engine/core_engine.dart';
 import 'package:flutter/material.dart';
 
 import 'html_sandbox_bridge.dart';
+import 'webview_adapter.dart';
 
-/// Primitiva de Sandbox HTML com ponte bidirecional JavaScript (window.asterism)
-/// e isolamento rigoroso de erros de execução.
+/// Primitiva de Sandbox HTML com Edge WebView2 nativo no Windows,
+/// ponte bidirecional JavaScript (window.asterism) e isolamento rigoroso de erros de execução.
 class HtmlSandboxPrimitive extends StatefulWidget {
   final String panelId;
   final String? title;
@@ -16,6 +17,7 @@ class HtmlSandboxPrimitive extends StatefulWidget {
   final GraphRepository? repository;
   final IpcCommandDispatcher? dispatcher;
   final AsterismJsBridge? bridge;
+  final AsterismWebviewAdapter? webviewAdapter;
 
   const HtmlSandboxPrimitive({
     super.key,
@@ -26,6 +28,7 @@ class HtmlSandboxPrimitive extends StatefulWidget {
     this.repository,
     this.dispatcher,
     this.bridge,
+    this.webviewAdapter,
   });
 
   @override
@@ -34,14 +37,18 @@ class HtmlSandboxPrimitive extends StatefulWidget {
 
 class _HtmlSandboxPrimitiveState extends State<HtmlSandboxPrimitive> {
   late AsterismJsBridge _bridge;
+  late AsterismWebviewAdapter _adapter;
+  bool _ownsAdapter = false;
   String _resolvedHtml = '';
   StreamSubscription<List<NodeEntity>>? _nodesSubscription;
+  StreamSubscription<String>? _webMessageSub;
 
   @override
   void initState() {
     super.initState();
     _initBridge();
     _loadHtml();
+    _initAdapter();
     _listenToGraph();
   }
 
@@ -56,12 +63,17 @@ class _HtmlSandboxPrimitiveState extends State<HtmlSandboxPrimitive> {
     if (widget.htmlContent != oldWidget.htmlContent ||
         widget.filePath != oldWidget.filePath) {
       _loadHtml();
+      _adapter.loadHtml(_resolvedHtml);
     }
   }
 
   @override
   void dispose() {
     _nodesSubscription?.cancel();
+    _webMessageSub?.cancel();
+    if (_ownsAdapter) {
+      _adapter.dispose();
+    }
     super.dispose();
   }
 
@@ -100,6 +112,34 @@ class _HtmlSandboxPrimitiveState extends State<HtmlSandboxPrimitive> {
     _resolvedHtml = '<div>Sandbox HTML Vazio</div>';
   }
 
+  void _initAdapter() {
+    if (widget.webviewAdapter != null) {
+      _adapter = widget.webviewAdapter!;
+      _ownsAdapter = false;
+    } else {
+      _adapter = AsterismWebviewAdapter.create();
+      _ownsAdapter = true;
+    }
+
+    _webMessageSub = _adapter.onWebMessage.listen((rawMsg) async {
+      try {
+        final resJson = await _bridge.handleJsMessageJson(rawMsg);
+        await _adapter.executeScript(
+          'if (typeof window._asterismReceive === "function") { window._asterismReceive($resJson); }',
+        );
+      } catch (e) {
+        _bridge.reportJsError('Erro ao despachar mensagem JS: $e');
+      }
+    });
+
+    _adapter.initialize().then((_) {
+      if (mounted) {
+        _adapter.loadHtml(_resolvedHtml);
+        setState(() {});
+      }
+    });
+  }
+
   void _listenToGraph() {
     final repo = widget.repository;
     if (repo == null) return;
@@ -112,6 +152,7 @@ class _HtmlSandboxPrimitiveState extends State<HtmlSandboxPrimitive> {
   }
 
   AsterismJsBridge get bridge => _bridge;
+  AsterismWebviewAdapter get adapter => _adapter;
 
   @override
   Widget build(BuildContext context) {
@@ -241,48 +282,12 @@ class _HtmlSandboxPrimitiveState extends State<HtmlSandboxPrimitive> {
             },
           ),
 
-          // Área da Viewport isolada
+          // Área da Viewport isolada (Edge WebView2 ou Headless Adapter)
           Expanded(
             child: Container(
               key: Key('html_sandbox_viewport_${widget.panelId}'),
-              padding: const EdgeInsets.all(12.0),
               color: isDark ? const Color(0xFF11141A) : const Color(0xFFFAFAFA),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.security,
-                          size: 14.0,
-                          color: Color(0xFF10B981),
-                        ),
-                        const SizedBox(width: 6.0),
-                        Text(
-                          'Sandbox Isolada • Bridge Ativa',
-                          style: TextStyle(
-                            fontSize: 11.0,
-                            fontWeight: FontWeight.w500,
-                            color: isDark
-                                ? const Color(0xFF9CA3AF)
-                                : const Color(0xFF6B7280),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12.0),
-                    Text(
-                      _resolvedHtml,
-                      style: TextStyle(
-                        fontSize: 12.0,
-                        fontFamily: 'monospace',
-                        color: textColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              child: _adapter.buildWidget(context, panelId: widget.panelId),
             ),
           ),
         ],

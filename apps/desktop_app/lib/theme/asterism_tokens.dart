@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 /// Paleta de cores do Molde de Design ("Asterism Core — Workspace Shell").
 @immutable
@@ -87,6 +88,40 @@ class AsterismTokens {
     return brightness == Brightness.dark ? dark : light;
   }
 
+  /// Estilo monoespaçado oficial com [JetBrains Mono].
+  static TextStyle mono({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? height,
+    double? letterSpacing,
+  }) {
+    return GoogleFonts.jetBrainsMono(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      height: height,
+      letterSpacing: letterSpacing,
+    );
+  }
+
+  /// Estilo sem serifa oficial com [Inter].
+  static TextStyle sans({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? height,
+    double? letterSpacing,
+  }) {
+    return GoogleFonts.inter(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      height: height,
+      letterSpacing: letterSpacing,
+    );
+  }
+
   /// Constrói o [ThemeData] completo do Asterism para [brightness].
   static ThemeData buildTheme(Brightness brightness) {
     final palette = brightness == Brightness.dark ? dark : light;
@@ -103,11 +138,9 @@ class AsterismTokens {
       outline: palette.border,
     );
 
-    return ThemeData(
+    final rawTheme = ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      fontFamily: fontFamily,
-      fontFamilyFallback: fontFamilyFallback,
       scaffoldBackgroundColor: palette.bg,
       colorScheme: baseScheme,
       dividerColor: palette.border,
@@ -119,6 +152,15 @@ class AsterismTokens {
           side: BorderSide(color: palette.border, width: 1.0),
         ),
       ),
+    );
+
+    final typography = GoogleFonts.interTextTheme(rawTheme.textTheme).apply(
+      bodyColor: palette.fg,
+      displayColor: palette.fg,
+    );
+
+    return rawTheme.copyWith(
+      textTheme: typography,
     );
   }
 }
